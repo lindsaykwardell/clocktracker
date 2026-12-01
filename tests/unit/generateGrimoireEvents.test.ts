@@ -60,6 +60,32 @@ test("a death reminder on a newly dead player enriches the death instead of addi
   assert.equal(deaths[0].by_role_id, "fang_gu");
 });
 
+test("a character's Executed reminder makes the execution their ability; a plain one leaves the cause open", () => {
+  const virginExecuted = { reminder: "Executed", token_url: "/img/role/virgin.webp" };
+  const plainExecuted = { reminder: "Executed", token_url: "" };
+  const { events } = generateEventsForMissingGames([
+    page(1, [token("vera", 0, "virgin"), token("eli", 1, "empath"), token("cal", 2, "chef")]),
+    page(2, [
+      token("vera", 0, "virgin"),
+      token("eli", 1, "empath", { isDead: true, reminders: [virginExecuted] }),
+      token("cal", 2, "chef"),
+    ]),
+    page(3, [
+      token("vera", 0, "virgin"),
+      token("eli", 1, "empath", { isDead: true }),
+      token("cal", 2, "chef", { isDead: true, reminders: [plainExecuted] }),
+    ]),
+  ]);
+
+  const executions = eventsOfType(events, "EXECUTION");
+  const eli = executions.find((event) => event.participant_id === "eli");
+  assert.equal(eli?.cause, "ABILITY");
+  assert.equal(eli?.by_role_id, "virgin");
+  const cal = executions.find((event) => event.participant_id === "cal");
+  assert.equal(cal?.cause, null);
+  assert.equal(cal?.by_role_id, null);
+});
+
 test("a revive reminder enriches the revival instead of adding a second one", () => {
   const alive = { reminder: "Alive", token_url: "/img/role/professor.webp" };
   const { events } = generateEventsForMissingGames([

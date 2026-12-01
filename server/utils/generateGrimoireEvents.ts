@@ -1073,11 +1073,9 @@ function generateEvents(grimoire: PageLike[], script?: string | null) {
             null;
           lifecycleEvent.by_role_id =
             lifecycleEvent.by_role_id ?? sourceVariant?.by_role_id ?? null;
-          if (
-            !lifecycleEvent.cause &&
-            lifecycleEvent.event_type !== GrimoireEventType.EXECUTION &&
-            lifecycleEvent.by_role_id
-          ) {
+          // A death or execution a character's reminder records is that
+          // character's ability (the Virgin's "Executed").
+          if (!lifecycleEvent.cause && lifecycleEvent.by_role_id) {
             lifecycleEvent.cause = GrimoireEventCause.ABILITY;
           }
           continue;

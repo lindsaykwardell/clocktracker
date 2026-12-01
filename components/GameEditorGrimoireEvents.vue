@@ -245,7 +245,7 @@
                           event.event_type === GrimoireEventType.POISONED ||
                           event.event_type === GrimoireEventType.OTHER
                         "
-                        @update:modelValue="onGrimoireEventCauseChange(event)"
+                        @update:modelValue="onGrimoireEventCauseChange(event, $event)"
                       >
                         <option
                           v-if="
@@ -1355,16 +1355,25 @@ function updateGrimoireEventSeatSelection(
 }
 
 /**
- * Clears triggering-character state when the cause changes.
+ * Clears triggering-character state when the cause changes, unless the
+ * character can still have caused it by ability (picking Ability for the
+ * Virgin's execution keeps the Virgin).
  */
-function onGrimoireEventCauseChange(event: {
-  grimoire_page: number;
-  participant_id: string;
-  by_participant_id: string | null;
-  by_role_id: string | null;
-  event_type: GrimoireEventType | null;
-  source_set_by_hand?: boolean;
-}) {
+function onGrimoireEventCauseChange(
+  event: {
+    grimoire_page: number;
+    participant_id: string;
+    by_participant_id: string | null;
+    by_role_id: string | null;
+    event_type: GrimoireEventType | null;
+    source_set_by_hand?: boolean;
+  },
+  cause: GrimoireEventCause | null
+) {
+  if (cause === GrimoireEventCause.ABILITY && event.by_role_id) {
+    const allowed = grimoireEventAllowedRoleIds(cause, event.event_type);
+    if (!allowed || allowed.has(event.by_role_id)) return;
+  }
   event.by_participant_id = null;
   event.by_role_id = null;
   // The old source belonged to the old cause; the sync may fill a new one.
@@ -1815,9 +1824,11 @@ function syncGrimoireEventsFromGrimoire(options?: {
     ) {
       event.cause = GrimoireEventCause.ABILITY;
     }
+    // A character's "Executed" (the Virgin's) records their ability; a plain
+    // "Executed" names nobody, so it could have been a nomination.
     if (
       event.event_type === GrimoireEventType.EXECUTION &&
-      event.status_source &&
+      (expectation.by_participant_id || expectation.by_role_id) &&
       event.cause === null
     ) {
       event.cause = GrimoireEventCause.ABILITY;
@@ -1910,7 +1921,8 @@ function syncGrimoireEventsFromGrimoire(options?: {
         expectation.event_type === GrimoireEventType.OTHER ||
         ((expectation.event_type === GrimoireEventType.ROLE_CHANGE ||
           expectation.event_type === GrimoireEventType.ALIGNMENT_CHANGE) && !!expectation.by_role_id) ||
-        (expectation.event_type === GrimoireEventType.DEATH &&
+        ((expectation.event_type === GrimoireEventType.DEATH ||
+          expectation.event_type === GrimoireEventType.EXECUTION) &&
           (expectation.by_participant_id || expectation.by_role_id))
           ? GrimoireEventCause.ABILITY
           : null,

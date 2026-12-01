@@ -169,7 +169,7 @@ type Neighbors = {
 const byDate = ref<Neighbors | null>(null);
 const byDateLoading = ref(false);
 
-const navigation = computed((): Navigation | null => {
+const navigationInListOrder = computed((): Navigation | null => {
   if (fromList.value) return fromList.value;
   if (!byDate.value) return null;
   return {
@@ -179,6 +179,14 @@ const navigation = computed((): Navigation | null => {
     label: "Back to your games",
     dateOrder: "desc",
   };
+});
+
+// In date order the count goes with time, so the newest of 94 games is
+// "Game 94", also when the list shows the newest first.
+const navigation = computed((): Navigation | null => {
+  const current = navigationInListOrder.value;
+  if (!current || current.dateOrder !== "desc") return current;
+  return { ...current, position: current.total - current.position + 1 };
 });
 
 const shown = computed(

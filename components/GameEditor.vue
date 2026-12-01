@@ -401,8 +401,9 @@
           <div class="grimoire-title">
             <label>
               <span class="sr-only">Grimoire page title</span>
+              <!-- The grimoire's black text is unreadable on the dark mode input. -->
               <Input
-                class="text-center"
+                class="text-center dark:text-stone-100"
                 type="text"
                 v-model="game.grimoire[grimPage].title"
                 maxlength="64"
@@ -679,7 +680,10 @@
         </p>
       </details>
     </fieldset>
+    <!-- Hidden but kept running while Record Grimoire is off, so the events
+         of a grimoire that's still saved keep up with it. -->
     <GameEditorGrimoireEvents
+      v-show="advancedModeEnabled"
       ref="grimoireEventsRef"
       :game="game"
       :editingMultipleGames="editingMultipleGames"
