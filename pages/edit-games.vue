@@ -10,6 +10,7 @@
           editingMultipleGames
         />
       </ClientOnly>
+      <Alert v-if="saveError" color="negative" role="alert">{{ saveError }}</Alert>
     </section>
   </StandardTemplate>
   <ImportGamesDialog
@@ -19,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import type { FetchError } from "ofetch";
 import {
   WinStatus_V2,
   type GameEndTrigger,
@@ -38,6 +40,7 @@ useHead({
 
 const router = useRouter();
 const inFlight = ref(false);
+const saveError = ref("");
 const selectMultipleGames = useSelectMultipleGames();
 
 const importGamesDialogVisible = ref(false);
@@ -215,6 +218,7 @@ const formattedGame = computed(() => ({
 }));
 
 async function submitGame() {
+  if (inFlight.value) return;
   const privacyNotice = (() => {
     if (game.privacy === "PUBLIC") {
       return `, and these games will be publicly visible to anyone who visits the site.`;
@@ -230,17 +234,30 @@ async function submitGame() {
     )
   ) {
     inFlight.value = true;
+    saveError.value = "";
+    const selectedIds = selectMultipleGames.selectedGames;
 
     try {
       await $fetch("/api/games", {
         method: "PUT",
         body: JSON.stringify(formattedGame.value),
       });
-      inFlight.value = false;
       router.back();
     } catch (error) {
+      const { data } = error as FetchError<{ data?: { savedGameIds?: string[] } }>;
+      const savedIds = data?.data?.savedGameIds;
+      if (Array.isArray(savedIds)) {
+        const saved = new Set(savedIds);
+        selectMultipleGames.selection = {
+          type: "ON",
+          games: selectedIds.filter((id) => !saved.has(id)),
+        };
+        saveError.value = `Saved ${saved.size} of ${selectedIds.length} games. Retry to save the remaining games.`;
+      } else {
+        saveError.value = "Could not confirm how many games were saved. Check your games before retrying.";
+      }
+    } finally {
       inFlight.value = false;
-      console.error(error);
     }
   }
 }

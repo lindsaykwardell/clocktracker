@@ -65,8 +65,9 @@ export default defineEventHandler(async (handler) => {
     },
   });
 
-  await prisma.$transaction(async (tx) => {
-    for(const payload of games) {
+  const savedGameIds: string[] = [];
+  for (const payload of games) {
+    await prisma.$transaction(async (tx) => {
       const game=await tx.game.update({
         where: {
           id: payload.id,
@@ -250,6 +251,14 @@ export default defineEventHandler(async (handler) => {
           }
         }
       }
-    }
-  });
+    }).catch((cause) => {
+      console.error("Bulk edit failed for game", payload.id, cause);
+      throw createError({
+        statusCode: 500,
+        statusMessage: "Bulk edit failed",
+        data: { savedGameIds },
+      });
+    });
+    savedGameIds.push(payload.id);
+  }
 });
