@@ -12,7 +12,6 @@ type GameTrackingData=Partial<Pick<Game,
   |"end_trigger_note"
   |"end_trigger_participant_id"
   |"end_trigger_participant_alignment"
-  |"ls_game_id"
 >>&{ grimoire_events?: GrimoireEvent[] };
 
 // A child copy counts as having generated events whenever this save passes
@@ -31,7 +30,6 @@ function trackingData(game: GameTrackingData) {
     end_trigger_note: game.end_trigger_note,
     end_trigger_participant_id: game.end_trigger_participant_id,
     end_trigger_participant_alignment: game.end_trigger_participant_alignment,
-    ls_game_id: game.ls_game_id,
   };
 }
 

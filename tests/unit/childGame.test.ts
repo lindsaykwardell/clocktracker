@@ -17,7 +17,7 @@ const game={
   end_trigger_type: "EXECUTION" as const,
   end_trigger_cause: "ABILITY" as const,
   end_trigger_role_id: "saint",end_trigger_subtype: "saint",end_trigger_note: "Final execution",
-  end_trigger_participant_id: "participant",end_trigger_participant_alignment: "GOOD" as const,ls_game_id: null,
+  end_trigger_participant_id: "participant",end_trigger_participant_alignment: "GOOD" as const,ls_game_id: 42,
   grimoire_events: [],
 };
 
@@ -41,6 +41,7 @@ for(const kind of ["player","storyteller"] as const) {
       assert.equal(result,"child");
       assert.equal(writes.length,1);
       const data=writes[0].data;
+      assert.equal("ls_game_id" in data, false);
       assert.equal(data.end_trigger,game.end_trigger);
       assert.equal(data.end_trigger_type,game.end_trigger_type);
       assert.equal(data.end_trigger_cause,game.end_trigger_cause);
