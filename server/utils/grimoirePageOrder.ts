@@ -11,7 +11,11 @@
  */
 export function pagesInIdOrder<Page extends { id?: number | null }>(
   pages: Page[]
-): Page[] {
+): {
+  pages: Page[];
+  /** The saved pages that become new rows (their old ids). */
+  recreatedPageIds: number[];
+} {
   let lastId = -Infinity;
   let firstOutOfOrder = -1;
   for (let i = 0; i < pages.length; i++) {
@@ -24,10 +28,17 @@ export function pagesInIdOrder<Page extends { id?: number | null }>(
     break;
   }
 
-  if (firstOutOfOrder === -1) return pages;
-  if (!pages.slice(firstOutOfOrder).some((page) => !!page.id)) return pages;
+  if (firstOutOfOrder === -1) return { pages, recreatedPageIds: [] };
+  const recreatedPageIds = pages
+    .slice(firstOutOfOrder)
+    .map((page) => page.id)
+    .filter((id): id is number => !!id);
+  if (recreatedPageIds.length === 0) return { pages, recreatedPageIds };
 
-  return pages.map((page, index) =>
-    index < firstOutOfOrder ? page : { ...page, id: undefined }
-  );
+  return {
+    pages: pages.map((page, index) =>
+      index < firstOutOfOrder ? page : { ...page, id: undefined }
+    ),
+    recreatedPageIds,
+  };
 }

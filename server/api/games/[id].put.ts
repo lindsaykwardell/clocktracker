@@ -106,7 +106,8 @@ export default defineEventHandler(async (handler) => {
   }
 
   // A page inserted before a saved one (Clone page) must not load at the end.
-  body.grimoire=pagesInIdOrder(body.grimoire);
+  const pageOrder=pagesInIdOrder(body.grimoire);
+  body.grimoire=pageOrder.pages;
 
   const incomingGrimoireEvents: GrimoireEvent[]=body.grimoire_events??[];
 
@@ -139,6 +140,25 @@ export default defineEventHandler(async (handler) => {
   const game=await prisma.$transaction(async (tx) => {
     // The grimoire as it was, for "Restore from history".
     await saveGrimoireRevision(tx, gameId);
+
+    // Tagged players' copies share the pages. Those that had a page saved as
+    // a new row get the new rows too (re-linking after the save only reaches
+    // tagged players, not a storyteller's original game).
+    const sharingGames=pageOrder.recreatedPageIds.length
+      ? await tx.game.findMany({
+        where: {
+          id: { not: gameId },
+          // Only this game's own pages: the ids come from the request.
+          grimoire: {
+            some: {
+              id: { in: pageOrder.recreatedPageIds },
+              game: { some: { id: gameId } },
+            },
+          },
+        },
+        select: { id: true },
+      })
+      :[];
 
     // Deleting a page only unlinks its tokens, so remove the tokens (and
     // their reminders) of the pages this save drops or saves as new rows.
@@ -424,6 +444,29 @@ export default defineEventHandler(async (handler) => {
         },
       },
     });
+
+    if (sharingGames.length) {
+      const keptPageIds=new Set(body.grimoire.filter((g) => !!g.id).map((g) => g.id!));
+      const newPages=game.grimoire
+        .filter((page) => !keptPageIds.has(page.id))
+        .map((page) => ({ id: page.id }));
+      // Their events follow the pages too, as tagged copies' do after a
+      // save (childGame.ts); otherwise those after the new page would sit
+      // one page too early.
+      for (const sharingGame of sharingGames) {
+        await tx.game.update({
+          where: { id: sharingGame.id },
+          data: {
+            grimoire: { connect: newPages },
+            grimoire_events_version: GRIMOIRE_EVENTS_VERSION,
+            grimoire_events: {
+              deleteMany: {},
+              create: mapGrimoireEventsForCreate(game.grimoire_events),
+            },
+          },
+        });
+      }
+    }
 
     const related_games=[...game.child_games];
 
