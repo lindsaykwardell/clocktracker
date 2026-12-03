@@ -19,6 +19,7 @@ import {
 import { findOrCreatePlayerChildGame,findOrCreateStorytellerChildGame } from "~/server/utils/childGame";
 import { sendPushNotifications } from "~/server/utils/sendPushNotifications";
 import { saveGrimoireRevision } from "~/server/utils/grimoireRevision";
+import { pagesInIdOrder } from "~/server/utils/grimoirePageOrder";
 import {
   prepareReminderLinks,
   remindersInGrimoire,
@@ -104,6 +105,9 @@ export default defineEventHandler(async (handler) => {
     });
   }
 
+  // A page inserted before a saved one (Clone page) must not load at the end.
+  body.grimoire=pagesInIdOrder(body.grimoire);
+
   const incomingGrimoireEvents: GrimoireEvent[]=body.grimoire_events??[];
 
   const existingGame=await prisma.game.findUnique({
@@ -135,6 +139,25 @@ export default defineEventHandler(async (handler) => {
   const game=await prisma.$transaction(async (tx) => {
     // The grimoire as it was, for "Restore from history".
     await saveGrimoireRevision(tx, gameId);
+
+    // Deleting a page only unlinks its tokens, so remove the tokens (and
+    // their reminders) of the pages this save drops or saves as new rows.
+    const droppedTokens=await tx.token.findMany({
+      where: {
+        grimoire: {
+          is: {
+            id: { notIn: body.grimoire.filter((g) => !!g.id).map((g) => g.id!) },
+            game: { some: { id: gameId } },
+          },
+        },
+      },
+      select: { id: true },
+    });
+    if (droppedTokens.length) {
+      const tokenIds=droppedTokens.map((token) => token.id);
+      await tx.reminderToken.deleteMany({ where: { token_id: { in: tokenIds } } });
+      await tx.token.deleteMany({ where: { id: { in: tokenIds } } });
+    }
 
     const game=await tx.game.update({
       where: {
