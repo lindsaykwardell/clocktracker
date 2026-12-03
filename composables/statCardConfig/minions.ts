@@ -1378,6 +1378,44 @@ export const MINIONS_ROLE_STAT_CARD_DEFINITIONS: RoleStatCardDefinition[] = [
         : `No Spy has been seen as an Outsider by a Librarian yet.`,
   },
   {
+    id: "spy_grandmother_received",
+    category: "role",
+    scope: "affected_player",
+    globalDataNeeds: ["grimoire_events", "grimoire_state"],
+    script: "experimental",
+    roleIds: ["spy"],
+    source: "grimoire_event",
+    label: "Long-Lost Grandchild",
+    getCount: ({ games }) =>
+      countMatchingEvents(games, (game, event) => {
+        if (
+          event.by_role_id !== "grandmother" ||
+          event.event_type !== GrimoireEventType.OTHER ||
+          event.status_source !== "Grandchild"
+        ) {
+          return false;
+        }
+
+        const currentToken = getEventCurrentToken(game, event);
+        const previousToken = getEventPreviousToken(game, event);
+
+        return (
+          currentToken?.role_id === "spy" ||
+          previousToken?.role_id === "spy"
+        );
+      }),
+    getSentence: ({ count, isMe }) =>
+      count > 0
+        ? (isMe
+          ? `As the Spy, you've been seen as the Grandmother's grandchild ${times(count)}.`
+          : `As the Spy, this player has been seen as the Grandmother's grandchild ${times(count)}.`)
+        : `As the Spy, be seen as the Grandmother's grandchild.`,
+    getGlobalSentence: ({ count }) =>
+      count > 0
+        ? `A Spy has been seen as a grandchild by a Grandmother at least ${times(count)}.`
+        : `No Spy has been seen as a grandchild by a Grandmother yet.`,
+  },
+  {
     id: "spy_steward_received",
     category: "role",
     scope: "affected_player",
