@@ -3,6 +3,7 @@ import { GRIMOIRE_REMINDER_EVENT_CONFIG } from "~/composables/grimoireReminderEv
 import {
   assignParticipantIds,
   isEmptySeat,
+  isUnknownCharacter,
   matchPageTokens,
   seatMoves,
 } from "~/composables/grimoireParticipantMatching";
@@ -835,12 +836,21 @@ export function createGrimoireEventEngine(context: GrimoireEventEngineContext) {
             previousToken.role_id
           );
 
+          // A blank token set to good or evil is a character nobody remembers:
+          // it becoming a character (the Kazali's Minion) is a change. Not for a
+          // Traveller, who joins on a seat of their own.
+          const fromUnknown =
+            isUnknownCharacter(previousToken) && token.role?.type !== "TRAVELER";
+          const toUnknown =
+            isUnknownCharacter(token) && previousToken.role?.type !== "TRAVELER";
+
           // Only the main token counts. A new small token on the same character
           // (a Philosopher's choice, a Cannibal's ability) isn't a character change.
           const roleChanged =
             !!token.role_id &&
-            !!previousToken.role_id &&
-            token.role_id !== previousToken.role_id;
+            (previousToken.role_id
+              ? token.role_id !== previousToken.role_id
+              : fromUnknown);
           if (roleChanged) {
             expected.set(expectedKey(pageIndex, participantId, "role"), {
               grimoire_page: pageIndex,
@@ -877,9 +887,10 @@ export function createGrimoireEventEngine(context: GrimoireEventEngineContext) {
 
           // An empty seat on the previous page has no side to switch from: a
           // traveller joining later, or a character filled in late, isn't a switch.
+          // A blank token set to good or evil has one.
           if (
-            !!previousToken.role_id &&
-            !!token.role_id &&
+            (!!previousToken.role_id || fromUnknown) &&
+            (!!token.role_id || toUnknown) &&
             token.alignment !== previousToken.alignment
           ) {
             expected.set(expectedKey(pageIndex, participantId, "alignment"), {

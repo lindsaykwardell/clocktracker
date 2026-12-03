@@ -97,6 +97,7 @@
                             event.event_type === GrimoireEventType.ROLE_CHANGE
                           "
                           :character="grimoireEventPreviousSeatCharacter(event)"
+                          alignmentArt
                           size="md"
                           labelPosition="top"
                           class="pointer-events-none clip-token"
@@ -637,7 +638,13 @@ function grimoireEventPreviousSeatCharacter(event: {
     event.grimoire_page - 1,
     event.participant_id
   );
-  if (!token || !token.role) return blankCharacter();
+  if (!token) return blankCharacter();
+  // A blank token set to good or evil: the generic character (alignmentArt).
+  if (!token.role) {
+    return token.alignment === "GOOD" || token.alignment === "EVIL"
+      ? { name: "", alignment: token.alignment }
+      : blankCharacter();
+  }
 
   return {
     name: token.role?.name ?? "",

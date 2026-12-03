@@ -132,9 +132,10 @@ const props = defineProps<{
   relatedTokenTooltip?: any;
   alignmentTooltip?: any;
   /**
-   * Where a game is shown (not edited): a token with an alignment but no
-   * character shows the generic good or evil character as its image, instead
-   * of an empty token with the alignment badge.
+   * A token with an alignment but no character shows the generic good or evil
+   * character as its image, instead of an empty token with the alignment
+   * badge. The badge stays when alwaysShowAlignment is set (the editor's
+   * toggle).
    */
   alignmentArt?: boolean;
 }>();
