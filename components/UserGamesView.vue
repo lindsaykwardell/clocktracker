@@ -3,8 +3,11 @@
     <template v-if="games.data.length">
       <section class="w-full flex flex-col md:flex-row gap-8 pb-20 md:pb-0">
         <div class="w-full flex flex-col gap-4">
-          <div class="flex flex-col lg:flex-row gap-3 px-4">
-            <div class="flex flex-col md:flex-row gap-3 items-center">
+          <!-- Same inset as the stats tab and the cards page, so the toolbar doesn't jump between tabs. -->
+          <div class="flex flex-col lg:flex-row gap-3 px-8 lg:px-12">
+            <!-- flex-wrap: with every button (admins also get Debug) the row
+                 doesn't fit next to the sidebar on narrower screens. -->
+            <div class="flex flex-col md:flex-row md:flex-wrap gap-3 items-center">
               <template v-if="!selectMultipleGames.enabled">
                 <label class="sr-only" for="select-sortby">Sort by</label>
                 <Input
@@ -52,11 +55,11 @@
                       leave-to-class="transform scale-95 opacity-0"
                     >
                       <MenuItems
-                        class="absolute top-[100%] left-0 md:right-0 md:left-auto lg:right-auto lg:left-0 z-20 bg-stone-950 p-2 rounded shadow-md whitespace-nowrap flex flex-col gap-2 items-start w-full md:w-[355px]"
+                        class="absolute top-[100%] left-0 md:right-0 md:left-auto lg:right-auto lg:left-0 z-20 bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 p-2 rounded shadow-md whitespace-nowrap flex flex-col gap-2 items-start w-full md:w-[355px]"
                       >
                         <MenuItem>
                           <div class="flex gap-2 items-center">
-                            <span class="flex-shrink text-stone-200"
+                            <span class="flex-shrink text-stone-800 dark:text-stone-200"
                               >Dates</span
                             >
                             <Input
@@ -78,7 +81,7 @@
                           </div>
                         </MenuItem>
                         <MenuItem>
-                          <div class="flex gap-2 items-center text-stone-200">
+                          <div class="flex gap-2 items-center text-stone-800 dark:text-stone-200">
                             Player Count
                             <Input
                               @click.stop
@@ -207,6 +210,25 @@
                               </option>
                               <option :value="WinStatus_V2.NOT_RECORDED">
                                 Not recorded
+                              </option>
+                            </select>
+                          </label>
+                        </MenuItem>
+                        <MenuItem>
+                          <label class="w-full">
+                            <select
+                              v-model="selectedEndTrigger"
+                              @click.stop
+                              class="w-full rounded p-1 text-lg bg-stone-200 dark:bg-stone-600"
+                              aria-label="End trigger"
+                            >
+                              <option :value="null">Filter by end trigger</option>
+                              <option
+                                v-for="trigger in endTriggerOptions"
+                                :key="trigger"
+                                :value="trigger"
+                              >
+                                {{ endTriggerLabel(trigger) }}
                               </option>
                             </select>
                           </label>
@@ -345,6 +367,17 @@
                   </div>
                 </Button>
               </div>
+              <Button
+                v-if="statsDebug.canDebug.value"
+                @click="showGrimoireCheck = true"
+                color="positive"
+                variant="soft"
+                icon="bug"
+                aria-haspopup="dialog"
+                title="Open the games check: games with grimoire issues or incomplete events"
+              >
+                Debug
+              </Button>
             </div>
             <div class="flex-grow"></div>
             <div class="flex gap-2 items-center justify-end">
@@ -355,27 +388,17 @@
                   }}
                 </div>
               </slot>
-              <Button
-                @click="gameView = 'grid'"
-                :active="gameView === 'grid'"
-                color="primary"
-                variant="soft"
-                icon="grid"
-              >
-                Grid
-              </Button>
-              <Button
-                @click="gameView = 'table'"
-                :active="gameView === 'table'"
-                color="primary"
-                icon="table"
-                variant="soft"
-              >
-                Table
-              </Button>
+              <SegmentedControl
+                v-model="gameView"
+                :options="[
+                  { value: 'grid', label: 'Grid', icon: 'grid' },
+                  { value: 'table', label: 'Table', icon: 'table' },
+                ]"
+                label="Show games as"
+              />
             </div>
           </div>
-          <div class="flex flex-col md:flex-row gap-3 px-4">
+          <div class="flex flex-col md:flex-row gap-3 px-8 lg:px-12">
             <div class="flex flex-wrap gap-2">
               <Button
                 v-if="startDateRange !== null"
@@ -489,6 +512,15 @@
                 >
               </Button>
               <Button
+                v-if="selectedEndTrigger"
+                @click.prevent="selectedEndTrigger = null"
+                :title="`Remove ${endTriggerLabel(selectedEndTrigger)} end trigger filter`"
+                size="sm"
+                removableTag
+              >
+                End Trigger: {{ endTriggerLabel(selectedEndTrigger) }}
+              </Button>
+              <Button
                 v-for="(player, index) in selectedPlayers"
                 @click.prevent="selectedPlayers.splice(index, 1)"
                 :title="`Remove ${player} player filter`"
@@ -506,9 +538,21 @@
               >
                 Tag: {{ tag }}
               </Button>
+              <Button
+                v-if="activeFilters.length > 1"
+                @click.prevent="clearAllFilters"
+                size="sm"
+                variant="link"
+              >
+                Clear all
+              </Button>
             </div>
           </div>
-          <div class="w-screen md:w-auto overflow-hidden">
+          <div
+            class="w-screen md:w-auto overflow-hidden"
+            @click.capture="saveGameNavigation"
+            @auxclick.capture="saveGameNavigation"
+          >
             <GameOverviewGrid
               v-if="gameView === 'grid'"
               :games="sortedGames"
@@ -528,6 +572,11 @@
           </div>
         </div>
       </section>
+      <GrimoireCheckDialog
+        v-if="statsDebug.canDebug.value"
+        v-model:visible="showGrimoireCheck"
+        :games="games.data"
+      />
     </template>
     <div v-else class="flex flex-col items-center gap-6">
       <slot name="no-content">
@@ -561,15 +610,16 @@
     <ImportGamesDialog v-model:visible="importGamesDialogVisible" />
   </template>
   <template v-else>
-    <Loading />
+    <GamesSkeleton />
   </template>
 </template>
 
 <script setup lang="ts">
 import naturalOrder from "natural-order";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/vue";
-import type { WinStatus_V2 } from "~/composables/useGames";
+import { GameEndTrigger, WinStatus_V2 } from "~/composables/useGames";
 import { useLocalStorage } from "@vueuse/core";
+import { gameNavigationCharacter } from "~/shared/gameNavigation";
 
 const user = useUser();
 const users = useUsers();
@@ -701,6 +751,10 @@ const selectedWinState = useLocalStorage<WinStatus_V2 | null>(
   "games__selectedWinState",
   null
 );
+const selectedEndTrigger = useLocalStorage<GameEndTrigger | null>(
+  "games__selectedEndTrigger",
+  null
+);
 const minPlayers = useLocalStorage<string | null>("games__minPlayers", null);
 const maxPlayers = useLocalStorage<string | null>("games__maxPlayers", null);
 const startDateRange = useLocalStorage<string | null>(
@@ -719,6 +773,32 @@ const selectedLocation = useLocalStorage<string | null>(
   "games__selectedLocation",
   null
 );
+
+const endTriggerOptions = [
+  GameEndTrigger.NOT_RECORDED,
+  GameEndTrigger.NO_LIVING_DEMON,
+  GameEndTrigger.ADDITIONAL_WIN_CONDITION,
+  GameEndTrigger.TWO_PLAYERS_LEFT_ALIVE,
+  GameEndTrigger.GAME_ENDED_EARLY,
+  GameEndTrigger.OTHER,
+] as const;
+
+function endTriggerLabel(trigger: GameEndTrigger) {
+  switch (trigger) {
+    case GameEndTrigger.NOT_RECORDED:
+      return "Not recorded";
+    case GameEndTrigger.NO_LIVING_DEMON:
+      return "No living demon";
+    case GameEndTrigger.ADDITIONAL_WIN_CONDITION:
+      return "Additional win condition";
+    case GameEndTrigger.TWO_PLAYERS_LEFT_ALIVE:
+      return "Two players left alive";
+    case GameEndTrigger.GAME_ENDED_EARLY:
+      return "Game ended early";
+    case GameEndTrigger.OTHER:
+      return "Other";
+  }
+}
 
 watchEffect(() => {
   if (minPlayers.value === "") {
@@ -762,6 +842,10 @@ watchEffect(() => {
   }
 });
 
+// Admins: a check for grimoires that look wrong (see utils/grimoireChecks.ts).
+const statsDebug = useStatsDebug();
+const showGrimoireCheck = ref(false);
+
 const props = defineProps<{
   player: {
     username: string;
@@ -796,6 +880,9 @@ const activeFilters = computed(() => {
     ...(selectedWinState.value
       ? [{ type: "win_state", value: selectedWinState.value }]
       : []),
+    ...(selectedEndTrigger.value
+      ? [{ type: "end_trigger", value: selectedEndTrigger.value }]
+      : []),
     ...(minPlayers.value
       ? [{ type: "min_players", value: minPlayers.value }]
       : []),
@@ -816,6 +903,22 @@ const activeFilters = computed(() => {
       : []),
   ];
 });
+
+function clearAllFilters() {
+  selectedTags.value = [];
+  selectedPlayers.value = [];
+  selectedRole.value = null;
+  selectedCommunity.value = null;
+  selectedAlignment.value = null;
+  selectedWinState.value = null;
+  selectedEndTrigger.value = null;
+  minPlayers.value = null;
+  maxPlayers.value = null;
+  startDateRange.value = null;
+  endDateRange.value = null;
+  selectedScript.value = null;
+  selectedLocation.value = null;
+}
 
 function isFavorite(game: GameRecord) {
   const user = users.getUserById(game.user_id);
@@ -899,6 +1002,8 @@ const sortedGames = computed(() => {
             (c) => c.alignment === selectedAlignment.value
           )) &&
         (!selectedWinState.value || game.win_v2 === selectedWinState.value) &&
+        (!selectedEndTrigger.value ||
+          game.end_trigger === selectedEndTrigger.value) &&
         (minPlayers.value === null ||
           (game.player_count ?? 0) >= +minPlayers.value) &&
         (maxPlayers.value === null ||
@@ -912,6 +1017,37 @@ const sortedGames = computed(() => {
           game.location.trim() === selectedLocation.value.trim())
     );
 });
+
+// The game pages' Previous and Next buttons go through the games shown here,
+// so they follow these filters and this order (see useGameNavigation). Saved
+// when you open a game from here: saving on every change would let another
+// open games overview (filters sync between tabs) replace it.
+const route = useRoute();
+const gameNavigation = useGameNavigationList();
+const { getLinkedGameId, canViewGame } = useGameLinks();
+
+function saveGameNavigation(event: MouseEvent) {
+  if (selectMultipleGames.enabled) return;
+  const link = (event.target as HTMLElement | null)?.closest("a");
+  if (!link?.getAttribute("href")?.startsWith("/game/")) return;
+  gameNavigation.value = {
+    backTo: route.fullPath,
+    filtered: activeFilters.value.length > 0,
+    dateOrder: sortBy.value === "date" ? orderBy.value : null,
+    savedAt: Date.now(),
+    // The games the cards open: your own copy of a game you were tagged
+    // in, and none you can't view.
+    games: sortedGames.value.filter(canViewGame).map((game) => ({
+      id: getLinkedGameId(game),
+      date: new Date(game.date).toISOString(),
+      script: game.script || null,
+      ...gameNavigationCharacter(
+        game.is_storyteller,
+        game.player_characters[game.player_characters.length - 1]
+      ),
+    })),
+  };
+}
 
 async function deleteMultipleGames() {
   if (

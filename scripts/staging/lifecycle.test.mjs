@@ -71,7 +71,7 @@ if(args[0]==='deploy') {
   const dockerfile=JSON.parse(config.match(/dockerfile = (.+)/)[1]);
   const path=require('node:path');
   if(path.isAbsolute(dockerfile) || !fs.existsSync(path.resolve(path.dirname(configPath),dockerfile))) throw Error('Dockerfile must resolve relative to the Fly config');
-  if(!config.includes('npx prisma migrate deploy')) throw Error('Missing migration release command');
+  if(!config.includes('release_command = "./migrate.sh"')) throw Error('Missing migration release command');
   const app=config.match(/app = "([^"]+)"/)[1];s.apps[app].machines=[{id:'app-machine'}];
 }
 fs.writeFileSync(file,JSON.stringify(s));

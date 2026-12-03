@@ -1,7 +1,9 @@
-const { Alignment, RoleType } = require("../server/generated/prisma/client");
+const { Alignment, RoleType, ReminderType } = require("../server/generated/prisma/client");
 const fs = require("fs");
 const path = require("path");
 const raw_roles = require("./roles.json");
+const { trackingReminders } = require("./trackingReminders");
+const { legacyReminders } = require("./legacyReminders");
 
 function nameToId(name) {
   return name
@@ -67,6 +69,7 @@ for (const role of all_raw_roles) {
       reminders.push({
         role_id,
         reminder,
+        type: ReminderType.OFFICIAL,
       });
     }
 
@@ -75,6 +78,7 @@ for (const role of all_raw_roles) {
         reminders.push({
           role_id,
           reminder,
+          type: ReminderType.OFFICIAL,
         });
       }
     }
@@ -171,6 +175,7 @@ module.exports = {
   loric,
   roleNames,
   roles,
-  reminders,
+  // Legacy last, so it wins over an official entry with the same wording.
+  reminders: [...reminders, ...trackingReminders, ...legacyReminders],
   abilities,
 };

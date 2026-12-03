@@ -28,34 +28,34 @@
                 {{ props.isMe ? 'Your hands' : `This player's hands` }} seem blessed, <span class="font-semibold" :style="`color: ${chartColors.good}`">Good</span> tokens find {{ props.isMe ? 'you' : `them` }} often.
               </template>
               <template v-else>
-                {{ props.isMe ? 'You land' : `This player draws` }} <span class="font-semibold" :style="`color: ${chartColors.good}`">Good</span> and 
+                {{ props.isMe ? 'You land' : `This player draws` }} <span class="font-semibold" :style="`color: ${chartColors.good}`">Good</span> and
                 <span class="font-semibold" :style="`color: ${chartColors.evil}`">Evil</span> tokens exactly as probability predicts.
               </template>
 
             </div>
           </div>
-          
+
           <div class="text-center text-sm text-pretty space-y-2">
             <p>
-              Based on the {{ evilBias?.games }} games {{ props.isMe ? 'you' : `this player` }} played, 
-              {{ props.isMe ? 'you were' : `this player was` }} expected to draw 
+              Based on the {{ evilBias?.games }} games {{ props.isMe ? 'you' : `this player` }} played,
+              {{ props.isMe ? 'you were' : `this player was` }} expected to draw
               an Evil token {{ evilBias?.expectedEvil.toFixed(1) }} times.
             </p>
             <p>
               <template v-if="evilBias.diffRate === 0">
-                {{ props.isMe ? 'You' : `This player` }} drew one {{ evilBias?.actualEvil }} times, 
+                {{ props.isMe ? 'You' : `This player` }} drew an Evil token {{ evilBias?.actualEvil }} times,
                 which is exactly as probability predicts.
               </template>
               <template v-else-if="evilBias.diffRate < 0.05 && evilBias.diffRate > -0.05">
-                {{ props.isMe ? 'You' : `This player` }} drew one {{ evilBias?.actualEvil }} times, 
-                which is only a small difference of 
+                {{ props.isMe ? 'You' : `This player` }} drew an Evil token {{ evilBias?.actualEvil }} times,
+                which is only a small difference of
                 <span class="font-semibold" :style="`color: ${evilBias?.diffRate > 0 ? chartColors.evil : chartColors.good}`">
                   {{ (evilBias?.diffRate > 0 ? '+' : '') + Math.round(evilBias?.diffRate * 100) }}%
                 </span>
               </template>
               <template v-else>
-                {{ props.isMe ? 'You' : `This player` }} actually drew one {{ evilBias?.actualEvil }} times, 
-                which is a difference of 
+                {{ props.isMe ? 'You' : `This player` }} actually drew an Evil token {{ evilBias?.actualEvil }} times,
+                which is a difference of
                 <span class="font-semibold" :style="`color: ${evilBias?.diffRate > 0 ? chartColors.evil : chartColors.good}`">
                   {{ (evilBias?.diffRate > 0 ? '+' : '') + Math.round(evilBias?.diffRate * 100) }}%
                 </span>
@@ -68,13 +68,34 @@
         </div>
       </div>
 
-      <div class="p-4 border rounded-lg dark:border-stone-700/50 bg-stone-300/30 dark:bg-stone-900/40 flex flex-col">
+      <div class="relative p-4 border rounded-lg dark:border-stone-700/50 bg-stone-300/30 dark:bg-stone-900/40 flex flex-col">
+        <template v-if="statsDebug.enabled.value">
+          <Button
+            @click="showSwitchDebug = true"
+            title="Debug: games behind the alignment switches"
+            variant="filled"
+            color="positive"
+            icon="bug"
+            display="icon-only"
+            circular
+            size="xs"
+            class="absolute top-1 left-1 z-10"
+          >
+            Debug: alignment switches
+          </Button>
+          <StatsDebugDialog
+            v-model:visible="showSwitchDebug"
+            title="Alignment switches: games"
+            :summary="alignmentSwitchStats ? `${alignmentSwitchStats.switches} switches in ${alignmentSwitchStats.gamesWithSwitch} of ${alignmentSwitchStats.trackedGames} tracked games.` : 'Not enough data.'"
+            :rows="switchDebugRows"
+          />
+        </template>
         <!-- <h3 class="font-sorts text-center text-lg lg:text-xl mb-2 md:mb-3">
           Switching Alignment
         </h3> -->
         <div class="flex flex-col text-center after:content-[''] after:mx-auto after:my-3 after:w-8 after:h-[1px] after:bg-stone-400">
           <div class="text-center text-balance max-w-64 mx-auto">
-            <template 
+            <template
               v-if="alignmentSwitchStats"
             >
               {{ props.isMe ? `You've` : `This player has` }} switched alignment
@@ -93,7 +114,7 @@
           </div>
         </div>
 
-        <div 
+        <div
           v-if="alignmentSwitchStats && alignmentSwitchStats.gamesWithSwitch > 0"
           class="flex flex-col text-center"
         >
@@ -180,7 +201,28 @@
         </div>
       </div>
 
-      <div class="p-4 border rounded-lg dark:border-stone-700/50 bg-stone-300/30 dark:bg-stone-900/40 flex flex-col">
+      <div class="relative p-4 border rounded-lg dark:border-stone-700/50 bg-stone-300/30 dark:bg-stone-900/40 flex flex-col">
+        <template v-if="statsDebug.enabled.value">
+          <Button
+            @click="showStreakDebug = true"
+            title="Debug: games behind the alignment streaks"
+            variant="filled"
+            color="positive"
+            icon="bug"
+            display="icon-only"
+            circular
+            size="xs"
+            class="absolute top-1 left-1 z-10"
+          >
+            Debug: alignment streaks
+          </Button>
+          <StatsDebugDialog
+            v-model:visible="showStreakDebug"
+            title="Alignment streaks: games"
+            :summary="streakDebugSummary"
+            :rows="streakDebugRows"
+          />
+        </template>
         <!-- <h3 class="font-sorts text-center text-lg lg:text-xl mb-2 md:mb-3">
           Alignment Streaks
         </h3> -->
@@ -188,8 +230,8 @@
           <div class="flex flex-col after:content-[''] after:mx-auto after:my-3 after:w-8 after:h-[1px] after:bg-stone-400">
             <div class="text-center text-balance max-w-64 mx-auto">
               <div v-if="alignmentStreaks.current">
-                {{ props.isMe ? "You've" : 'This player has' }} finished the last 
-                <span class="text-nowrap">{{ alignmentStreaks.current.length }} game<span v-if="alignmentStreaks.current.length > 1">s</span></span> 
+                {{ props.isMe ? "You've" : 'This player has' }} finished the last
+                <span class="text-nowrap">{{ alignmentStreaks.current.length }} game<span v-if="alignmentStreaks.current.length > 1">s</span></span>
                 on the
                 <span class="font-semibold" :style="`color: ${alignmentStreaks.current.alignment === 'GOOD' ? chartColors.good : chartColors.evil}`">
                   {{ alignmentStreaks.current.alignment === 'GOOD' ? 'Good' : 'Evil' }}
@@ -203,16 +245,16 @@
           <div class="flex flex-col text-center">
             <div class="text-center text-sm text-pretty space-y-2">
               <p>
-                {{ props.isMe ? 'Your' : "This player's" }} longest stretch as <span class="font-semibold" :style="`color: ${chartColors.good}`">Good</span> 
-                ran for {{ alignmentStreaks.longest.good }} game<span v-if="alignmentStreaks.longest.good !== 1">s</span>
+                {{ props.isMe ? 'Your' : "This player's" }} longest stretch as <span class="font-semibold" :style="`color: ${chartColors.good}`">Good</span>
+                ran for {{ alignmentStreaks.longest.good }} game<span v-if="alignmentStreaks.longest.good !== 1">s</span>.
               </p>
               <p>
-                {{ props.isMe ? 'Your' : "This player's" }} longest streak on the side of <span class="font-semibold" :style="`color: ${chartColors.evil}`">Evil</span> 
+                {{ props.isMe ? 'Your' : "This player's" }} longest streak on the side of <span class="font-semibold" :style="`color: ${chartColors.evil}`">Evil</span>
                 lasted {{ alignmentStreaks.longest.evil }} game<span v-if="alignmentStreaks.longest.evil !== 1">s</span>.
               </p>
             </div>
           </div>
-        </div>  
+        </div>
         <p v-else class="text-center text-sm text-stone-400">
           Not enough data.
         </p>
@@ -226,16 +268,23 @@ import { computed } from "vue";
 import type { Game, Character } from "~/server/generated/prisma/client";
 import type { GameRecord } from "~/composables/useGames";
 import { chartColors } from "~/composables/useChartColors";
+import { useStatsDebug } from "~/composables/useStatsDebug";
+
+const statsDebug = useStatsDebug();
+const showSwitchDebug = ref(false);
+const showStreakDebug = ref(false);
 
 type Alignment = "GOOD" | "EVIL" | null;
 
 type GrimoireToken = {
   alignment?: Alignment | null;
+  grimoire_participant_id?: string | null;
   role_id?: string | null;
   player_id?: string | null;
   player_name?: string | null;
   player?: { username?: string | null } | null;
   role?: {
+    type?: string | null;
     initial_alignment?: Alignment | null;
   } | null;
 };
@@ -250,6 +299,12 @@ type GameWithChars = Game & {
   player_count?: number | null;
   traveler_count?: number | null;
   grimoire?: GrimoirePage[] | null;
+  grimoire_events?: {
+    grimoire_page: number;
+    participant_id: string | null;
+    event_type: string;
+    new_alignment?: string | null;
+  }[] | null;
   user?: {
     username?: string | null;
   } | null;
@@ -523,6 +578,23 @@ function alignmentFromToken(token?: GrimoireToken | null): Alignment {
   return null;
 }
 
+/**
+ * A player who starts on the other side of their character (an evil
+ * Townsfolk from the Bounty Hunter) switched during setup. Returns the
+ * character's own alignment, so the timeline starts there and counts that
+ * switch. Travellers choose their side, so they never switch at setup. Same
+ * rule as the page 1 ALIGNMENT_CHANGE events.
+ */
+function setupSwitchFrom(
+  role: { type?: string | null; initial_alignment?: Alignment | string | null } | null | undefined,
+  alignment: Alignment
+): Alignment {
+  if (!role || !alignment || role.type === "TRAVELER") return null;
+  const initial = role.initial_alignment;
+  if (initial !== "GOOD" && initial !== "EVIL") return null;
+  return initial !== alignment ? initial : null;
+}
+
 function getAlignmentsFromGrimoire(game: GameWithChars): Alignment[] {
   const alignments: Alignment[] = [];
   const pages = game.grimoire ?? [];
@@ -531,6 +603,10 @@ function getAlignmentsFromGrimoire(game: GameWithChars): Alignment[] {
     const token = findPlayerToken(page, game);
     const alignment = alignmentFromToken(token);
     if (alignment) {
+      if (!alignments.length) {
+        const from = setupSwitchFrom(token?.role, alignment);
+        if (from) alignments.push(from);
+      }
       alignments.push(alignment);
     }
   }
@@ -546,6 +622,10 @@ function getCharacterAlignments(game: GameWithChars): Alignment[] {
 
     const alignment = character.alignment as Alignment;
     if (alignment === "GOOD" || alignment === "EVIL") {
+      if (!alignments.length) {
+        const from = setupSwitchFrom(character.role, alignment);
+        if (from) alignments.push(from);
+      }
       alignments.push(alignment);
     }
   }
@@ -553,12 +633,188 @@ function getCharacterAlignments(game: GameWithChars): Alignment[] {
   return alignments;
 }
 
-function getAlignmentTimeline(game: GameWithChars): Alignment[] {
-  const fromGrimoire = getAlignmentsFromGrimoire(game);
-  if (fromGrimoire.length) return fromGrimoire;
+/**
+ * The player's alignments through a game from its grimoire events: the
+ * alignment on the first page they're on, then every later alignment change.
+ * Starting on the other side of their character (an evil Townsfolk from the
+ * Bounty Hunter) counts as a switch at setup. Returns null when the game has no
+ * events or the player has no seat, so the caller falls back to the pages.
+ */
+function getAlignmentsFromEvents(game: GameWithChars): Alignment[] | null {
+  const events = game.grimoire_events ?? [];
+  const pages = game.grimoire ?? [];
+  if (!events.length || !pages.length) return null;
 
-  return getCharacterAlignments(game);
+  let firstPage = -1;
+  let start: Alignment = null;
+  let setupFrom: Alignment = null;
+  const participantIds = new Set<string>();
+  pages.forEach((page, pageIndex) => {
+    const token = findPlayerToken(page, game);
+    if (!token) return;
+    if (token.grimoire_participant_id) participantIds.add(token.grimoire_participant_id);
+    if (firstPage === -1) {
+      firstPage = pageIndex;
+      start = alignmentFromToken(token);
+      setupFrom = setupSwitchFrom(token.role, start);
+    }
+  });
+  if (firstPage === -1 || !participantIds.size || !start) return null;
+
+  const changes = events
+    .filter(
+      (event) =>
+        event.event_type === "ALIGNMENT_CHANGE" &&
+        event.grimoire_page > firstPage &&
+        !!event.participant_id &&
+        participantIds.has(event.participant_id) &&
+        (event.new_alignment === "GOOD" || event.new_alignment === "EVIL")
+    )
+    .sort((a, b) => a.grimoire_page - b.grimoire_page)
+    .map((event) => event.new_alignment as Alignment);
+
+  return setupFrom ? [setupFrom, start, ...changes] : [start, ...changes];
 }
+
+function getAlignmentTimelineWithSource(game: GameWithChars): {
+  timeline: Alignment[];
+  source: "events" | "grimoire pages" | "your roles";
+} {
+  const fromEvents = getAlignmentsFromEvents(game);
+  if (fromEvents) return { timeline: fromEvents, source: "events" };
+
+  const fromGrimoire = getAlignmentsFromGrimoire(game);
+  if (fromGrimoire.length) return { timeline: fromGrimoire, source: "grimoire pages" };
+
+  return { timeline: getCharacterAlignments(game), source: "your roles" };
+}
+
+function getAlignmentTimeline(game: GameWithChars): Alignment[] {
+  return getAlignmentTimelineWithSource(game).timeline;
+}
+
+// Why a game has no alignment, for the debug lists: a storyteller has none.
+function noAlignmentReason(game: { is_storyteller?: boolean | null }) {
+  return game.is_storyteller ? "Storyteller game" : "No alignment found";
+}
+
+// Debug mode: every game with its alignment timeline and where it came from.
+const switchDebugRows = computed(() => {
+  if (!showSwitchDebug.value) return [];
+  return [...orderedGames.value].reverse().map((game) => {
+    const { timeline, source } = getAlignmentTimelineWithSource(game);
+    let switches = 0;
+    for (let i = 1; i < timeline.length; i++) {
+      if (timeline[i] && timeline[i] !== timeline[i - 1]) switches++;
+    }
+    const reason = game.ignore_for_stats
+      ? "Ignored for stats"
+      : !timeline.length
+        ? noAlignmentReason(game)
+        : switches
+          ? `From ${source}`
+          : `No switch (from ${source})`;
+    return {
+      id: String(game.id),
+      date: new Date(game.date).toLocaleDateString(),
+      script: game.script,
+      value: game.ignore_for_stats || !timeline.length ? "-" : `${switches}`,
+      counts: !game.ignore_for_stats && switches > 0,
+      reason,
+      details: timeline.length
+        ? [timeline.map((alignment) => (alignment ?? "?").toLowerCase()).join(" > ")]
+        : [],
+    };
+  });
+});
+
+// Debug mode: every game with the alignment it ended on and its place in a
+// streak, walked the same way as alignmentStreaks (oldest first; ignored games
+// and games without an alignment are skipped without breaking a streak).
+const streakDebug = computed(() => {
+  if (!showStreakDebug.value) return null;
+
+  type Entry = { game: GameWithChars; alignment: Alignment; run: number; group: number; reason?: string };
+  type Run = { alignment: Exclude<Alignment, null>; entries: Entry[] };
+  const entries: Entry[] = [];
+  const runs: Run[] = [];
+
+  for (const game of orderedGames.value) {
+    if (game.ignore_for_stats) {
+      entries.push({ game, alignment: null, run: 0, group: runs.length - 1, reason: "Ignored for stats" });
+      continue;
+    }
+    const alignment = getEndingAlignment(game);
+    if (!alignment) {
+      entries.push({ game, alignment: null, run: 0, group: runs.length - 1, reason: noAlignmentReason(game) });
+      continue;
+    }
+    const last = runs.at(-1);
+    const entry: Entry = { game, alignment, run: 0, group: 0 };
+    if (last && last.alignment === alignment) {
+      last.entries.push(entry);
+    } else {
+      runs.push({ alignment, entries: [entry] });
+    }
+    entry.run = runs.at(-1)!.entries.length;
+    entry.group = runs.length - 1;
+    entries.push(entry);
+  }
+
+  // The first streak that reached the longest length, as the stat counts it.
+  const longestRun = (alignment: "GOOD" | "EVIL") =>
+    runs
+      .filter((run) => run.alignment === alignment)
+      .reduce<Run | null>(
+        (best, run) => (!best || run.entries.length > best.entries.length ? run : best),
+        null
+      );
+  return {
+    entries,
+    current: runs.at(-1) ?? null,
+    longestGood: longestRun("GOOD"),
+    longestEvil: longestRun("EVIL"),
+  };
+});
+
+const streakDebugSummary = computed(() => {
+  const streaks = alignmentStreaks.value;
+  if (!streaks) return "Not enough data.";
+  const current = streaks.current
+    ? `Current: ${streaks.current.length} as ${streaks.current.alignment === "GOOD" ? "Good" : "Evil"}.`
+    : "No current streak.";
+  return `${current} Longest: Good ${streaks.longest.good}, Evil ${streaks.longest.evil}.`;
+});
+
+const streakDebugRows = computed(() => {
+  const debug = streakDebug.value;
+  if (!debug) return [];
+  return [...debug.entries].reverse().map((entry) => {
+    const label = entry.alignment === "GOOD" ? "Good" : entry.alignment === "EVIL" ? "Evil" : null;
+    // In a longest streak: those get the border and the larger row.
+    const inLongestStreak = [debug.longestGood, debug.longestEvil].some((run) =>
+      run?.entries.includes(entry)
+    );
+    return {
+      id: String(entry.game.id),
+      date: new Date(entry.game.date).toLocaleDateString(),
+      script: entry.game.script,
+      value: label ? `#${entry.run}` : "-",
+      counts: !!label,
+      reason: entry.reason ?? (label ? `Ended as ${label}` : null),
+      icon: label ? `/img/role/48x48/${entry.alignment === "GOOD" ? "good" : "evil"}_thumb.webp` : undefined,
+      iconAlt: label ?? undefined,
+      // Marks the longest streaks; the rest are smaller, and so are the
+      // games that don't count (ignored, storyteller, no alignment).
+      accent: inLongestStreak
+        ? entry.alignment === "GOOD" ? chartColors.good : chartColors.evil
+        : undefined,
+      minor: !label || !inLongestStreak,
+      // One block per streak; skipped games sit in the streak they fall in.
+      group: String(entry.group),
+    };
+  });
+});
 
 function getEndingAlignment(game: GameWithChars): Alignment {
   const timeline = getAlignmentTimeline(game);

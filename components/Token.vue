@@ -6,13 +6,22 @@
   >
     <img
       v-if="image"
+      ref="imageEl"
       class="token-image"
       :class="dynamicTokenClass"
-      :src="sizedImage"
+      :src="shownImage"
+      @error="onImageError"
       loading="lazy"
       :alt="character?.name || character?.role?.name || 'Unknown'"
       v-tooltip="tokenTooltip || undefined"
     />
+    <div
+      v-else-if="$slots.image"
+      class="shrink-0 flex justify-center items-center"
+      :class="imageSize"
+    >
+      <slot name="image" />
+    </div>
     <svg
       v-if="!hideName && (character?.name || character?.role?.name)"
       data-v-deec739a=""
@@ -21,7 +30,7 @@
     >
       <path
         data-v-deec739a=""
-        d="M 13 75 C 13 160, 138 160, 138 75"
+        :d="labelPath"
         :id="curveId"
         fill="transparent"
       ></path>
@@ -32,6 +41,7 @@
         text-anchor="middle"
         font-size="90%"
         class="label mozilla"
+        :dy="labelDy"
       >
         <textPath data-v-deec739a="" :xlink:href="`#${curveId}`">
           {{ character?.name || character?.role?.name }}
@@ -43,13 +53,13 @@
       class="text-center relative text-white"
       :class="{
         [reminderTextSize]: true,
-        '-top-2': image !== undefined,
+        '-top-2': image !== undefined || !!$slots.image,
       }"
     >
       {{ reminderText }}
     </div>
     <div
-      v-if="alwaysShowAlignment || (!character?.role && character?.alignment)"
+      v-if="alwaysShowAlignment || (!character?.role && character?.alignment && !genericAlignmentImage)"
       class="token bg-center bg-cover absolute rounded-full shadow-xl border border-black flex justify-center items-center"
       :class="[relatedSize, relatedPos]"
       @click.stop="emit('clickAlignment')"
@@ -104,19 +114,29 @@ type TokenCharacter = {
   [key: string]: unknown;
 };
 
+
 const props = defineProps<{
   character?: TokenCharacter | undefined;
-  size?: "sm" | "reminder" | "md" | "front" | "lg";
+  size?: "sm" | "sm-reminder" | "reminder" | "md" | "front" | "lg";
   alwaysShowAlignment?: boolean;
   hideRelated?: boolean;
   hideName?: boolean;
+  labelPosition?: "top" | "bottom";
   outline?: boolean;
   relatedId?: string;
   curveId?: string;
   reminderText?: string;
+  /** Keep the normal reminder text size even for a long label. */
+  fullSizeReminderText?: boolean;
   tokenTooltip?: any;
   relatedTokenTooltip?: any;
   alignmentTooltip?: any;
+  /**
+   * Where a game is shown (not edited): a token with an alignment but no
+   * character shows the generic good or evil character as its image, instead
+   * of an empty token with the alignment badge.
+   */
+  alignmentArt?: boolean;
 }>();
 
 const emit = defineEmits(["clickRelated", "clickRole", "clickAlignment"]);
@@ -168,6 +188,9 @@ const tokenClass = computed(() => {
   switch (props.size) {
     case "sm":
       classes += "w-8 h-8 md:w-12 md:h-12";
+      break;
+    case "sm-reminder":
+      classes += "reminder w-10 h-10 md:w-12 md:h-12";
       break;
     case "reminder":
       classes += "reminder w-12 h-12 md:w-16 md:h-16";
@@ -225,10 +248,26 @@ const dynamicTokenClass = computed(() => {
   return classes;
 });
 
+const labelPath = computed(() => {
+  if (props.labelPosition === "top") {
+    return "M 13 75 C 13 -10, 138 -10, 138 75";
+  }
+  return "M 13 75 C 13 160, 138 160, 138 75";
+});
+
+const labelDy = computed(() => {
+  if (props.labelPosition === "top") {
+    return 8;
+  }
+  return 0;
+});
+
 const imageSize = computed(() => {
   switch (props.size) {
     case "sm":
       return "md:w-12 md:h-12";
+    case "sm-reminder":
+      return "relative w-8 h-8 md:w-9 md:h-9";
     case "reminder":
       return "relative w-8 h-8 md:w-12 md:h-12";
     case "md":
@@ -286,7 +325,20 @@ const usesAlignmentVariant = computed(() => {
   return alignmentSuffix(props.character?.role, props.character?.alignment) !== "";
 });
 
+// The generic good / evil character (the official generic art, not the
+// thumbs), for alignmentArt (see the prop).
+const genericAlignmentImage = computed(() => {
+  if (!props.alignmentArt) return undefined;
+  if (props.character?.role || props.character?.role_id) return undefined;
+  if (props.character?.alignment === "GOOD") return "/img/role/good.webp";
+  if (props.character?.alignment === "EVIL") return "/img/role/evil.webp";
+  return undefined;
+});
+
 const image = computed(() => {
+  if (genericAlignmentImage.value) {
+    return genericAlignmentImage.value;
+  }
   if (!props.character?.role && !props.character?.role_id) {
     return undefined;
   }
@@ -302,10 +354,10 @@ const image = computed(() => {
     return base;
   }
   if (props.character?.alignment === "GOOD") {
-    return "/img/role/good.webp";
+    return "/img/role/good_thumb.webp";
   }
   if (props.character?.alignment === "EVIL") {
-    return "/img/role/evil.webp";
+    return "/img/role/evil_thumb.webp";
   }
 });
 
@@ -323,20 +375,20 @@ const relatedImage = computed(() => {
     return derivedRelated;
   }
   if (props.character?.alignment === "GOOD") {
-    return "/img/role/good.webp";
+    return "/img/role/good_thumb.webp";
   }
   if (props.character?.alignment === "EVIL") {
-    return "/img/role/evil.webp";
+    return "/img/role/evil_thumb.webp";
   }
 });
 
 const alignmentImage = computed(() => {
   if (props.character?.alignment === "GOOD") {
-    return "/img/role/good.webp";
+    return "/img/role/good_thumb.webp";
   }
   if (props.character?.alignment === "EVIL") {
-    return "/img/role/evil.webp";
-  } 
+    return "/img/role/evil_thumb.webp";
+  }
   else {
     return "/1x1.png";
   }
@@ -345,12 +397,15 @@ const alignmentImage = computed(() => {
 const reminderTextSize = computed(() => {
   // We're basing the size on the number of characters in the reminder text
   if (props.reminderText?.length) {
-    if (props.reminderText.length > 15) {
+    if (props.reminderText.length > 15 && !props.fullSizeReminderText) {
       return "text-[0.45rem] md:text-[0.5rem]";
     }
     if (props.reminderText.length > 10) {
       return "leading-4 text-[0.5rem] md:text-xs";
     }
+  }
+  if (props.size === "sm-reminder") {
+    return "text-[0.425rem] md:text-[0.625rem]";
   }
   return "text-[0.5rem] md:text-xs";
 });
@@ -358,6 +413,51 @@ const reminderTextSize = computed(() => {
 const sizedImage = computed(() =>
   sizeAdjustedUrl(image.value, props.size, "webp")
 );
+
+// An image that doesn't load (a homebrew character whose image host is gone,
+// for example) shows the official generic art for the character's team.
+const GENERIC_BY_TYPE: Record<string, string> = {
+  TOWNSFOLK: "townsfolk",
+  OUTSIDER: "outsider",
+  MINION: "minion",
+  DEMON: "demon",
+  TRAVELER: "traveller",
+  FABLED: "fabled",
+  LORIC: "loric",
+};
+const imageFailed = ref(false);
+const imageEl = ref<HTMLImageElement | null>(null);
+
+const fallbackImage = computed(() => {
+  const generic = GENERIC_BY_TYPE[props.character?.role?.type ?? ""];
+  // Townsfolk to Demon have good and evil versions, like the characters.
+  const suffix =
+    generic && ["townsfolk", "outsider", "minion", "demon"].includes(generic)
+      ? alignmentSuffix(props.character?.role, props.character?.alignment)
+      : "";
+  // The generic images only exist in the sized folders.
+  return sizeAdjustedUrl(`/img/role/${generic ?? "custom"}${suffix}`, props.size ?? "md", "webp");
+});
+
+const shownImage = computed(() => (imageFailed.value ? fallbackImage.value : sizedImage.value));
+
+function onImageError() {
+  // Only once: if the fallback fails too, leave it.
+  if (!imageFailed.value) imageFailed.value = true;
+}
+
+watch(sizedImage, () => {
+  imageFailed.value = false;
+});
+
+// A server-rendered image can fail before the page is interactive, so the
+// error event is missed; check it once mounted.
+onMounted(() => {
+  const el = imageEl.value;
+  if (el && el.complete && el.naturalWidth === 0 && el.getAttribute("src")) {
+    onImageError();
+  }
+});
 const sizedRelatedImage = computed(() =>
   sizeAdjustedUrl(relatedImage.value, props.size, "webp")
 );
@@ -373,6 +473,22 @@ const sizedAlignmentImage = computed(() =>
 
   &.reminder {
     background-image: url("/img/reminder-token.webp");
+  }
+
+  &.reminder--tracking {
+    background-image: url("/img/reminder-token-tracking.webp");
+  }
+
+  &.reminder--custom {
+    background-image: url("/img/reminder-token-custom.webp");
+  }
+
+  &.reminder--imported {
+    background-image: url("/img/reminder-token-custom.webp");
+  }
+
+  &.reminder--legacy {
+    background-image: url("/img/reminder-token-custom.webp");
   }
 
   .token-image {

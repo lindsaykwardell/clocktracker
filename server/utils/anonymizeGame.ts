@@ -4,6 +4,7 @@ import type {
   Grimoire,
   Token,
   ReminderToken,
+  GrimoireEvent,
 } from "~/server/generated/prisma/client";
 import { PrivacySetting } from "~/server/generated/prisma/client";
 import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
@@ -19,10 +20,17 @@ export type FullCharacter = Character & {
 
 export type GameRecord = Game & {
   player_characters: FullCharacter[];
+  grimoire_events: GrimoireEvent[];
   user: {
     username: string;
     privacy: PrivacySetting;
   };
+  end_trigger_role?: {
+    token_url: string;
+    type: string;
+    initial_alignment: "GOOD" | "EVIL" | "NEUTRAL";
+    name: string;
+  } | null;
   grimoire: (Grimoire & {
     tokens: (Token & {
       role?: {
@@ -117,6 +125,12 @@ export async function anonymizeGame(
         }
       }),
     );
+
+    game.grimoire_events?.map((grimoireEvent) => {
+      if (grimoireEvent.player_name) {
+        grimoireEvent.player_name = shortenName(grimoireEvent.player_name);
+      }
+    });
   }
 
   return game;

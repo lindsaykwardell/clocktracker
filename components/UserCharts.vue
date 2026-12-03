@@ -1,15 +1,21 @@
 <template>
   <div class="px-4 lg:px-8 pb-4 lg:pb-8 space-y-8 md:space-y-12 xl:space-y-16">
+    <!-- Shown while the games load too: none of it needs them, except the
+         filter menu's options, so Filter Stats waits until they're in. -->
     <div
-      v-if="games.status === Status.SUCCESS"
+      v-if="games.status !== Status.ERROR"
       class="flex flex-col gap-3 px-4"
     >
       <div class="flex flex-col lg:flex-row gap-3 justify-between">
-        <div class="flex flex-col md:flex-row gap-3 px-4">
+        <div class="flex flex-col md:flex-row gap-3">
           <div class="relative w-full md:w-auto">
             <Menu>
-              <MenuButton class="relative w-full md:w-auto">
+              <MenuButton
+                class="relative w-full md:w-auto"
+                :disabled="games.status !== Status.SUCCESS"
+              >
                 <Button 
+                  :disabled="games.status !== Status.SUCCESS"
                   icon="filter"
                   :count="activeFilters.length ? activeFilters.length : ''"
                   countLabel="Active filters"
@@ -26,11 +32,11 @@
                 leave-to-class="transform scale-95 opacity-0"
               >
                 <MenuItems
-                  class="absolute top-[100%] left-0 md:right-0 md:left-auto lg:right-auto lg:left-0 z-20 bg-stone-950 p-2 rounded shadow-md whitespace-nowrap flex flex-col gap-2 items-start w-full md:w-[355px]"
+                  class="absolute top-[100%] left-0 md:right-0 md:left-auto lg:right-auto lg:left-0 z-20 bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 p-2 rounded shadow-md whitespace-nowrap flex flex-col gap-2 items-start w-full md:w-[355px]"
                 >
                   <MenuItem>
                     <div class="flex gap-2 items-center">
-                      <span class="flex-shrink text-stone-200">Dates</span>
+                      <span class="flex-shrink text-stone-800 dark:text-stone-200">Dates</span>
                       <Input
                         @click.stop
                         type="date"
@@ -50,7 +56,7 @@
                     </div>
                   </MenuItem>
                   <MenuItem>
-                    <div class="flex gap-2 items-center text-stone-200">
+                    <div class="flex gap-2 items-center text-stone-800 dark:text-stone-200">
                       Player Count
                       <Input
                         @click.stop
@@ -132,30 +138,32 @@
               </transition>
             </Menu>
           </div>
+          <Button
+            v-if="statsDebug.canDebug.value"
+            @click="statsDebug.enabled.value = !statsDebug.enabled.value"
+            :active="statsDebug.enabled.value"
+            :aria-pressed="statsDebug.enabled.value"
+            color="positive"
+            variant="soft"
+            icon="bug"
+            title="Show which games feed each card and stat"
+          >
+            Debug
+          </Button>
         </div>
         <div class="flex gap-2 items-center justify-center md:justify-end">
-          <Button
-            @click="setMode('player')"
-            :active="mode === 'player'"
-            color="primary"
-            variant="soft"
-            icon="person"
-          >
-            Player
-          </Button>
-
-          <Button
-            @click="setMode('storyteller')"
-            :active="mode === 'storyteller'"
-            color="primary"
-            variant="soft"
-            icon="book"
-          >
-            Storyteller
-          </Button>
+          <SegmentedControl
+            :model-value="mode"
+            :options="[
+              { value: 'player', label: 'Player', icon: 'person' },
+              { value: 'storyteller', label: 'Storyteller', icon: 'book' },
+            ]"
+            label="Show stats as"
+            @update:model-value="setMode"
+          />
         </div>
       </div>
-      <div class="flex flex-wrap gap-2 px-4">
+      <div class="flex flex-wrap gap-2">
         <Button
           v-if="startDateRange !== null"
           @click.prevent="startDateRange = null"
@@ -219,10 +227,22 @@
         >
           Tag: {{ tag }}
         </Button>
+        <Button
+          v-if="activeFilters.length > 1"
+          @click.prevent="clearAllFilters"
+          size="sm"
+          variant="link"
+        >
+          Clear all
+        </Button>
       </div>
     </div>
 
-    <template v-if="games.status === Status.LOADING"> <Loading /> </template>
+    <!-- Also before the request starts (IDLE): otherwise the area stays blank. -->
+    <StatsSkeleton
+      v-if="games.status !== Status.SUCCESS && games.status !== Status.ERROR"
+      :mode="mode"
+    />
     <template v-else-if="games.status === Status.ERROR">
       Error loading games
     </template>
@@ -236,6 +256,32 @@
           :username="username"
           class="w-full xl:w-3/4 xl:mx-auto"
         />
+
+        <!-- The stat cards are about playing, so only in the Player view. -->
+        <div v-if="mode === 'player'" class="w-full xl:w-3/4 xl:mx-auto mt-4">
+          <div class="flex flex-col items-center gap-6">
+            <div class="w-full grid gap-2 md:gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <RoleStatCard
+                v-for="card in selectedHighlightCards"
+                :key="card.id || `${card.metric_key}-${card.role_id ?? 'general'}`"
+                :card="card"
+                :games="filteredGames"
+                :is-me="!!isMe"
+                :username="username"
+              />
+            </div>
+            <Button
+              component="nuxt-link"
+              :to="allCardsPageLink"
+              color="primary"
+              icon="grid"
+              size="sm"
+              class="mb-2 md:mb-0 inline-flex"
+            >
+              All Cards
+            </Button>
+          </div>
+        </div>
 
         <StatsStorytellerHighlights
           v-if="mode === 'storyteller'"
@@ -386,10 +432,17 @@
       </section>
     </template>    
   </div>
+
 </template>
 
 <script setup lang="ts">
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/vue";
+import {
+  buildRoleStatCardPreview,
+  buildRoleStatCardResult,
+  getRoleStatCardDefinition,
+  getRoleCardDefinitions,
+} from "~/composables/useRoleStatCards";
 
 const props = defineProps<{
   games: FetchStatus<GameRecord[]>;
@@ -402,6 +455,7 @@ const users = useUsers();
 const roles = useRoles();
 const allGames = useGames();
 const me = useUser();
+const statsDebug = useStatsDebug();
 const storytellerQuery = computed<string | undefined>(() => {
   const value = route.query.storyteller;
   return (Array.isArray(value) ? value[0] : value) ?? undefined;
@@ -439,6 +493,14 @@ const allCharts = computed(() => {
   }
 });
 
+const allRoleStatCards = computed(() => {
+  if (user.value?.status === Status.SUCCESS) {
+    return user.value.data.role_stat_cards ?? [];
+  } else {
+    return [];
+  }
+});
+
 const chartsForMode = computed(() => {
   if (!allCharts.value.length) return [];
 
@@ -455,6 +517,114 @@ const addChartLink = computed(() => {
   }
 
   return { path: "/charts/editor" };
+});
+
+const roleStatCardsForMode = computed(() => {
+  if (!allRoleStatCards.value.length) return [];
+
+  const visibleCards = allRoleStatCards.value.filter(
+    (card) => !getRoleStatCardDefinition(card.metric_key)?.hidden
+  );
+
+  if (mode.value === "storyteller") {
+    return visibleCards.filter((card) => card.storyteller_only);
+  }
+
+  return visibleCards.filter((card) => !card.storyteller_only);
+});
+
+const favoriteHighlightOrder = ref<string[]>([]);
+const fallbackHighlightOrder = ref<string[]>([]);
+
+const pickerRoles = computed(() => {
+  return roles
+    .getAllRoles()
+    .filter((role) => getRoleCardDefinitions(role.id).length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
+});
+
+const rolePickerPreviewCards = computed(() => {
+  return pickerRoles.value
+    .flatMap((role) =>
+      getRoleCardDefinitions(role.id).map((definition) =>
+        buildRoleStatCardPreview(
+          definition.id,
+          filteredGames.value,
+          !!isMe.value,
+          role,
+          props.username
+        )
+      )
+    )
+    .filter((card): card is NonNullable<typeof card> => !!card);
+});
+
+
+const allCardsPageLink = computed(() => {
+  return `/@${props.username}/stats/cards`;
+});
+
+function statCardKey(card: {
+  metric_key: string;
+  role_id: string | null;
+  source: string;
+}) {
+  return `${card.source}::${card.metric_key}::${card.role_id ?? "general"}`;
+}
+
+function isHiddenStatCard(card: { metric_key: string }) {
+  return !!getRoleStatCardDefinition(card.metric_key)?.hidden;
+}
+
+function shuffledByOrder<T>(cards: T[], order: string[], getKey: (card: T) => string) {
+  const orderMap = new Map(order.map((key, index) => [key, index]));
+  return [...cards].sort(
+    (a, b) => (orderMap.get(getKey(a)) ?? 9999) - (orderMap.get(getKey(b)) ?? 9999)
+  );
+}
+
+const eligibleFavoriteHighlightCards = computed(() =>
+  roleStatCardsForMode.value.filter((card) => {
+    if (isHiddenStatCard(card)) return false;
+    return (
+      buildRoleStatCardResult(
+        card,
+        filteredGames.value,
+        !!isMe.value,
+        props.username
+      ).count > 0
+    );
+  })
+);
+
+const eligibleFallbackHighlightCards = computed(() => {
+  const favoriteKeys = new Set(
+    eligibleFavoriteHighlightCards.value.map((card) => statCardKey(card))
+  );
+
+  // Only character cards fill up the highlights for now: the General cards
+  // are still a work in progress (a favorited one still shows).
+  return rolePickerPreviewCards.value.filter(
+    (card) =>
+      card.preview.count > 0 &&
+      !isHiddenStatCard(card) &&
+      !favoriteKeys.has(statCardKey(card))
+  );
+});
+
+const selectedHighlightCards = computed(() => {
+  const favorites = shuffledByOrder(
+    eligibleFavoriteHighlightCards.value,
+    favoriteHighlightOrder.value,
+    statCardKey
+  );
+  const fallback = shuffledByOrder(
+    eligibleFallbackHighlightCards.value,
+    fallbackHighlightOrder.value,
+    statCardKey
+  );
+
+  return [...favorites, ...fallback].slice(0, 4);
 });
 
 const selectedTag = ref<string | null>(null);
@@ -507,6 +677,16 @@ const activeFilters = computed(() => {
       : []),
   ];
 });
+
+function clearAllFilters() {
+  selectedTags.value = [];
+  startDateRange.value = null;
+  endDateRange.value = null;
+  minPlayers.value = null;
+  maxPlayers.value = null;
+  selectedCommunity.value = null;
+  selectedLocation.value = null;
+}
 
 watchEffect(() => {
   if (selectedTag.value) {
@@ -663,6 +843,26 @@ watch(mode, (value) => {
 
   router.replace({ query: nextQuery });
 });
+
+watch(
+  () => eligibleFavoriteHighlightCards.value.map((card) => statCardKey(card)).join("|"),
+  () => {
+    favoriteHighlightOrder.value = eligibleFavoriteHighlightCards.value
+      .map((card) => statCardKey(card))
+      .sort(() => Math.random() - 0.5);
+  },
+  { immediate: true }
+);
+
+watch(
+  () => eligibleFallbackHighlightCards.value.map((card) => statCardKey(card)).join("|"),
+  () => {
+    fallbackHighlightOrder.value = eligibleFallbackHighlightCards.value
+      .map((card) => statCardKey(card))
+      .sort(() => Math.random() - 0.5);
+  },
+  { immediate: true }
+);
 
 function storytellerQueryToMode(
   value: string | undefined

@@ -10,6 +10,7 @@
           editingMultipleGames
         />
       </ClientOnly>
+      <Alert v-if="saveError" color="negative" role="alert">{{ saveError }}</Alert>
     </section>
   </StandardTemplate>
   <ImportGamesDialog
@@ -19,7 +20,15 @@
 </template>
 
 <script setup lang="ts">
-import { WinStatus_V2 } from "~/composables/useGames";
+import type { FetchError } from "ofetch";
+import {
+  WinStatus_V2,
+  type GameEndTrigger,
+  type GameEndTriggerType,
+  type GameEndTriggerCause,
+  GrimoireEventCause,
+  GrimoireEventType,
+} from "~/composables/useGames";
 
 definePageMeta({
   middleware: "auth",
@@ -31,6 +40,7 @@ useHead({
 
 const router = useRouter();
 const inFlight = ref(false);
+const saveError = ref("");
 const selectMultipleGames = useSelectMultipleGames();
 
 const importGamesDialogVisible = ref(false);
@@ -86,6 +96,33 @@ const game = reactive<{
     };
   }[];
   win_v2: WinStatus_V2 | undefined;
+  end_trigger: GameEndTrigger | undefined;
+  end_trigger_type: GameEndTriggerType | null | undefined;
+  end_trigger_cause: GameEndTriggerCause | null | undefined;
+  end_trigger_role_id: string | null;
+  end_trigger_subtype: string;
+  end_trigger_note: string;
+  end_trigger_participant_id: string | null;
+  end_trigger_role?: {
+    token_url: string;
+    type: string;
+    initial_alignment: "GOOD" | "EVIL" | "NEUTRAL";
+    name: string;
+  } | null;
+  grimoire_events: {
+    grimoire_page: number;
+    participant_id: string;
+    event_type: GrimoireEventType | null;
+    cause: GrimoireEventCause | null;
+    by_participant_id: string | null;
+    player_name: string;
+    role_id: string | null;
+    by_role_id: string | null;
+    old_role_id: string | null;
+    new_role_id: string | null;
+    old_alignment: "GOOD" | "EVIL" | "NEUTRAL" | null;
+    new_alignment: "GOOD" | "EVIL" | "NEUTRAL" | null;
+  }[];
   notes: string;
   image_urls: string[];
   grimoire: {
@@ -128,6 +165,15 @@ const game = reactive<{
   demon_bluffs: [],
   fabled: [],
   win_v2: undefined,
+  end_trigger: undefined,
+  end_trigger_type: undefined,
+  end_trigger_cause: undefined,
+  end_trigger_role_id: null,
+  end_trigger_subtype: "",
+  end_trigger_note: "",
+  end_trigger_participant_id: null,
+  end_trigger_role: null,
+  grimoire_events: [],
   notes: "",
   image_urls: [],
   grimoire: [
@@ -154,11 +200,25 @@ const formattedGame = computed(() => ({
   player_count: game.player_count,
   traveler_count: game.traveler_count,
   win_v2: game.win_v2,
+  end_trigger: game.end_trigger,
+  end_trigger_type:
+    game.end_trigger === undefined ? undefined : game.end_trigger_type,
+  end_trigger_cause:
+    game.end_trigger === undefined ? undefined : game.end_trigger_cause,
+  end_trigger_role_id:
+    game.end_trigger === undefined ? undefined : game.end_trigger_role_id,
+  end_trigger_subtype:
+    game.end_trigger === undefined ? undefined : game.end_trigger_subtype,
+  end_trigger_note:
+    game.end_trigger === undefined ? undefined : game.end_trigger_note,
+  end_trigger_participant_id:
+    game.end_trigger === undefined ? undefined : game.end_trigger_participant_id,
   tags: game.tags,
   privacy: game.privacy,
 }));
 
 async function submitGame() {
+  if (inFlight.value) return;
   const privacyNotice = (() => {
     if (game.privacy === "PUBLIC") {
       return `, and these games will be publicly visible to anyone who visits the site.`;
@@ -174,17 +234,30 @@ async function submitGame() {
     )
   ) {
     inFlight.value = true;
+    saveError.value = "";
+    const selectedIds = selectMultipleGames.selectedGames;
 
     try {
       await $fetch("/api/games", {
         method: "PUT",
         body: JSON.stringify(formattedGame.value),
       });
-      inFlight.value = false;
       router.back();
     } catch (error) {
+      const { data } = error as FetchError<{ data?: { savedGameIds?: string[] } }>;
+      const savedIds = data?.data?.savedGameIds;
+      if (Array.isArray(savedIds)) {
+        const saved = new Set(savedIds);
+        selectMultipleGames.selection = {
+          type: "ON",
+          games: selectedIds.filter((id) => !saved.has(id)),
+        };
+        saveError.value = `Saved ${saved.size} of ${selectedIds.length} games. Retry to save the remaining games.`;
+      } else {
+        saveError.value = "Could not confirm how many games were saved. Check your games before retrying.";
+      }
+    } finally {
       inFlight.value = false;
-      console.error(error);
     }
   }
 }

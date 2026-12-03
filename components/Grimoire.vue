@@ -38,35 +38,48 @@
           >
           </Token>
         </div>
-        <button
-          type="button"
-          v-if="token.is_dead || token.used_ghost_vote"
-          :disabled="props.readonly"
-          class="absolute top-0 left-0 z-20 flex justify-center w-full duration-200"
-          :class="{
-            'cursor-default': readonly,
-            'opacity-0': !token.used_ghost_vote,
-            'hover:opacity-50 transition hover:-translate-y-2':
-              !props.readonly && token.is_dead && !token.used_ghost_vote,
-          }"
-          @click.prevent="toggleUsedGhostVote(token)"
-        >
-          <img src="/img/token-bg-dead.webp" class="w-4 md:w-8" />
-        </button>
-        <button
-          type="button"
-          @click.prevent="toggleIsDead(token)"
-          :disabled="props.readonly"
-          class="absolute top-0 left-0 z-10 flex justify-center w-full duration-200"
-          :class="{
-            'cursor-default': props.readonly,
-            'opacity-0': !token.is_dead,
-            'hover:opacity-50 transition hover:-translate-y-2':
-              !props.readonly && !token.is_dead,
-          }"
-        >
-          <img src="/img/shroud.png" class="w-8 md:w-10" />
-        </button>
+        <template v-if="!props.readonly">
+          <button
+            type="button"
+            v-if="token.is_dead || token.used_ghost_vote"
+            class="absolute top-0 left-[50%] translate-x-[-50%] z-20 duration-200"
+            :class="{
+              'cursor-default': readonly,
+              'opacity-0': !token.used_ghost_vote,
+              'hover:opacity-50 transition hover:-translate-y-2':
+                !props.readonly && token.is_dead && !token.used_ghost_vote,
+            }"
+            @click.prevent="toggleUsedGhostVote(token)"
+          >
+            <img src="/img/token-bg-dead.webp" class="w-4 md:w-8" />
+          </button>
+          <button
+            type="button"
+            @click.prevent="toggleIsDead(token)"
+            class="absolute top-0 left-0 left-[50%] translate-x-[-50%] z-10 duration-200"
+            :class="{
+              'cursor-default': props.readonly,
+              'opacity-0': !token.is_dead,
+              'hover:opacity-50 transition hover:-translate-y-2':
+                !props.readonly && !token.is_dead,
+            }"
+          >
+            <img src="/img/shroud.png" class="w-8 md:w-10" />
+          </button>
+        </template>
+        <template v-else>
+          <img
+            v-if="token.used_ghost_vote"
+            src="/img/token-bg-dead.webp"
+            class="absolute top-0 left-[50%] translate-x-[-50%] z-20 w-4 md:w-8"
+          />
+          <img
+            v-if="token.is_dead"
+            src="/img/shroud.png"
+            class="absolute top-0 left-[50%] translate-x-[-50%] z-10 w-8 md:w-10 cursor-help"
+            v-tooltip="props.deathTooltips?.[index]"
+          />
+        </template>
         <a
           v-if="props.readonly && token.role_id"
           :href="`/roles/${token.role_id}`"
@@ -94,6 +107,7 @@
         </a>
         <Token
           v-else
+          :alignmentArt="props.readonly"
           @clickRole="
             !props.readonly ? openRoleSelectionDialog(token, 'role') : null
           "
@@ -149,6 +163,12 @@
           </button>
           {{ token.player_name }}
         </div>
+        <div
+          v-if="!props.readonly"
+          class="text-xs text-stone-300 text-center"
+        >
+          Seat {{ token.order + 1 }}
+        </div>
       </div>
     </div>
   </div>
@@ -162,20 +182,38 @@
     v-if="reminders.length > 0"
     v-model:visible="showReminderDialog"
     :reminders="reminders"
+    :inPlayRoleIds="reminderDialogInPlayRoleIds"
+    :hasScript="!!hasScript"
     @selectReminder="selectReminder"
+  />
+  <ShroudReminderDialog
+    v-model:visible="showShroudDialog"
+    :mode="shroudPrompt?.mode ?? 'death'"
+    :playerName="shroudPrompt?.token.player_name ?? ''"
+    :suggestions="shroudSuggestions"
+    @selectReminder="selectShroudReminder"
+    :isTraveller="shroudPrompt?.token.role?.type === 'TRAVELER'"
+    @executed="markShroudDeathAsExecution"
+    @exiled="markShroudDeathAsExile"
+    @otherReminders="openReminderDialogFromShroud"
   />
 </template>
 
 <script setup lang="ts">
+import type { GameReminder, ReminderTypeName } from "~/utils/reminderType";
 import { useRoleImage } from "~/composables/useRoleImage";
 import { RoleType } from "~/composables/useRoles";
 import { Status } from "~/composables/useFetchStatus";
+import { GrimoireEventType } from "~/composables/useGames";
+import { GRIMOIRE_REMINDER_EVENT_CONFIG } from "~/composables/grimoireReminderEventConfig";
+import { SHOW_TRACKING_REMINDERS_KEY } from "~/composables/reminderDialogTracking";
 
 type Token = {
   alignment: "GOOD" | "EVIL" | "NEUTRAL" | undefined;
   order: number;
   is_dead: boolean;
   used_ghost_vote: boolean;
+  grimoire_participant_id?: string | null;
   role_id: string | null;
   role?: {
     id?: string;
@@ -189,7 +227,7 @@ type Token = {
   };
   related_role_id: string | null;
   related_role?: { token_url: string; name?: string };
-  reminders?: { reminder: string; token_url: string; [key: string]: unknown }[];
+  reminders?: (GameReminder & { [key: string]: unknown })[];
   player_name: string;
   player_id?: string | null;
   player?: {
@@ -270,26 +308,76 @@ const allTaggablePlayers = computed(() => {
 
 const props = defineProps<{
   tokens: Token[];
+  previousTokens?: Token[];
   availableRoles?: {
     type: RoleType;
     id: string;
     token_url: string;
     name: string;
     initial_alignment: "GOOD" | "EVIL" | "NEUTRAL" | undefined;
-    reminders: { id: number; reminder: string; role_id: string }[];
+    reminders: {
+      id: number;
+      reminder: string;
+      role_id: string;
+      type: "OFFICIAL" | "TRACKING" | "IMPORTED" | "LEGACY" | "CUSTOM";
+    }[];
   }[];
   readonly?: boolean;
   excludePlayers?: string[];
   canClaimSeat?: boolean;
+  pageIndex?: number;
+  deathTooltips?: Record<number, string>;
+  /**
+   * More characters in play besides this page's (Fabled and Loric, and the
+   * characters on the game's other pages); their reminders count too.
+   */
+  inPlayRoleIds?: string[];
+  /** The game has a script (for the reminder dialog's "In play only"). */
+  hasScript?: boolean;
 }>();
 
-const emit = defineEmits(["selectedMe", "claimSeat"]);
+const emit = defineEmits(["selectedMe", "claimSeat", "deathToggled"]);
 
 const orderedTokens = computed(() =>
   props.tokens
+    .slice()
     .sort((a, b) => a.order - b.order)
-    .filter((t) => !props.readonly || t.role || t.player_name)
 );
+
+function normalizeName(name?: string | null) {
+  return (name || "").trim().toLowerCase();
+}
+
+function debugMatchScore(token: Token) {
+  if (!props.previousTokens?.length) return null;
+  const scored = props.previousTokens.map((candidate) => {
+    let score = 0;
+    if (
+      token.grimoire_participant_id &&
+      candidate.grimoire_participant_id &&
+      token.grimoire_participant_id === candidate.grimoire_participant_id
+    ) {
+      score += 100;
+    }
+    if (token.player_id && candidate.player_id && token.player_id === candidate.player_id) {
+      score += 100;
+    }
+    const tokenName = normalizeName(token.player_name);
+    const candidateName = normalizeName(candidate.player_name);
+    if (tokenName && candidateName && tokenName === candidateName) {
+      score += 60;
+    }
+    if (token.role_id && candidate.role_id && token.role_id === candidate.role_id) {
+      score += 40;
+    }
+    if (token.order === candidate.order) {
+      score += 20;
+    }
+    return score;
+  });
+
+  return scored.length ? Math.max(...scored) : null;
+}
 
 const tokenUrlForRoleId = (roleId: string) => {
   const role = roles.getRole(roleId);
@@ -308,19 +396,42 @@ const reminders = computed(() => {
 
   const travelers = roles.getRoleByType(RoleType.TRAVELER);
 
+  const fabledTypeByRoleId = new Map(fabled.map((role) => [role.id, role.type]));
+  const travelerTypeByRoleId = new Map(
+    travelers.map((role) => [role.id, role.type])
+  );
+
   const fabledReminders =
-    roles.getRemindersForRoles(fabled.map((r) => r.id)) ?? [];
+    (roles.getRemindersForRoles(fabled.map((r) => r.id)) ?? []).map(
+      (reminder) => ({
+        ...reminder,
+        role_type: fabledTypeByRoleId.get(reminder.role_id) ?? null,
+      })
+    );
   const travelersReminders =
-    roles.getRemindersForRoles(travelers.map((r) => r.id)) ?? [];
+    (roles.getRemindersForRoles(travelers.map((r) => r.id)) ?? []).map(
+      (reminder) => ({
+        ...reminder,
+        role_type: travelerTypeByRoleId.get(reminder.role_id) ?? null,
+      })
+    );
 
   for (const role of props.availableRoles ?? []) {
     if (role.type === RoleType.FABLED || role.type === RoleType.LORIC) {
       fabledReminders.push(
-        ...role.reminders.map((m) => ({ ...m, token_url: role.token_url }))
+        ...role.reminders.map((m) => ({
+          ...m,
+          token_url: role.token_url,
+          role_type: role.type,
+        }))
       );
     } else if (role.type === RoleType.TRAVELER) {
       travelersReminders.push(
-        ...role.reminders.map((m) => ({ ...m, token_url: role.token_url }))
+        ...role.reminders.map((m) => ({
+          ...m,
+          token_url: role.token_url,
+          role_type: role.type,
+        }))
       );
     }
   }
@@ -362,7 +473,11 @@ const reminders = computed(() => {
         return a.name.localeCompare(b.name);
       })
       .flatMap((r) =>
-        r.reminders.map((m) => ({ ...m, token_url: r.token_url }))
+        r.reminders.map((m) => ({
+          ...m,
+          token_url: r.token_url,
+          role_type: r.type,
+        }))
       ) ?? [];
 
   return [
@@ -537,32 +652,242 @@ function openReminderDialog(token: Token) {
   showReminderDialog.value = true;
 }
 
-function selectReminder(reminder: { reminder: string; token_url: string }) {
+function normalizeReminderRoleHint(value?: string | null) {
+  return (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function normalizeReminderName(value?: string | null) {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function reminderRoleHintMatchesToken(
+  reminderTokenUrl: string | null | undefined,
+  token: Token
+) {
+  const reminderUrlHint = normalizeReminderRoleHint(reminderTokenUrl);
+  if (!reminderUrlHint) return true;
+
+  const tokenRoleIdHint = normalizeReminderRoleHint(token.role_id);
+  const tokenRoleNameHint = normalizeReminderRoleHint(token.role?.name);
+
+  if (tokenRoleIdHint && reminderUrlHint.includes(tokenRoleIdHint)) return true;
+  if (tokenRoleNameHint && reminderUrlHint.includes(tokenRoleNameHint)) return true;
+  return false;
+}
+
+function isSelfOnlyDeathReminder(reminder: {
+  reminder: string;
+  token_url: string;
+}) {
+  const normalizedReminder = normalizeReminderName(reminder.reminder);
+  const reminderUrlHint = normalizeReminderRoleHint(reminder.token_url);
+  if (!reminderUrlHint) return false;
+  return GRIMOIRE_REMINDER_EVENT_CONFIG.some((config) => {
+    if (normalizeReminderName(config.reminder) !== normalizedReminder) return false;
+    if (config.targetScope !== "self") return false;
+    if (
+      config.eventType !== GrimoireEventType.DEATH &&
+      config.eventType !== GrimoireEventType.EXECUTION
+    ) {
+      return false;
+    }
+    return config.sourceRoleIds.some((roleId) =>
+      reminderUrlHint.includes(normalizeReminderRoleHint(roleId))
+    );
+  });
+}
+
+function shouldApplyShroudFromReminder(
+  reminder: {
+    reminder: string;
+    token_url: string;
+  },
+  token: Token
+) {
+  const normalized = (reminder.reminder ?? "").trim().toLowerCase();
+  const isDeathStyleReminder =
+    normalized === "dead" ||
+    normalized === "executed" ||
+    normalized === "jumped";
+  if (!isDeathStyleReminder) return false;
+  if (!isSelfOnlyDeathReminder(reminder)) return true;
+  return reminderRoleHintMatchesToken(reminder.token_url, token);
+}
+
+function shouldRemoveShroudFromReminder(reminderName?: string | null) {
+  const normalized = (reminderName ?? "").trim().toLowerCase();
+  return normalized === "alive" || normalized === "reincarnated";
+}
+
+function emitDeathToggled(
+  token: Token,
+  isDead: boolean,
+  deathType?: "EXECUTION" | "EXILE"
+) {
+  if (props.readonly) return;
+  emit("deathToggled", {
+    token: {
+      order: token.order,
+      player_name: token.player_name,
+      role_id: token.role_id,
+      player_id: token.player_id,
+      grimoire_participant_id: token.grimoire_participant_id,
+    },
+    isDead,
+    deathType,
+    pageIndex: props.pageIndex ?? 0,
+  });
+}
+
+function selectReminder(reminder: {
+  /** Catalog (RoleReminder) id; missing for a custom reminder. */
+  id?: number;
+  reminder: string;
+  token_url: string;
+  type?: ReminderTypeName | null;
+}) {
   if (focusedToken.value) {
     if (!focusedToken.value.reminders) {
       focusedToken.value.reminders = [];
     }
+    const roleReminderId =
+      typeof reminder.id === "number" ? reminder.id : null;
     focusedToken.value.reminders.push({
       reminder: reminder.reminder,
       token_url: reminder.token_url,
+      role_reminder_id: roleReminderId,
+      is_custom: roleReminderId === null,
+      type: reminder.type ?? "CUSTOM",
     });
+
+    // Adding a death-style reminder (e.g. Dead/Executed/Jumped) should apply shroud if not already active.
+    // Removing the reminder must not auto-revive.
+    if (
+      shouldApplyShroudFromReminder(reminder, focusedToken.value) &&
+      !focusedToken.value.is_dead
+    ) {
+      focusedToken.value.is_dead = true;
+      focusedToken.value.used_ghost_vote = false;
+      emitDeathToggled(focusedToken.value, true);
+    }
+    if (
+      shouldRemoveShroudFromReminder(reminder.reminder) &&
+      focusedToken.value.is_dead
+    ) {
+      focusedToken.value.is_dead = false;
+      focusedToken.value.used_ghost_vote = false;
+      emitDeathToggled(focusedToken.value, false);
+    }
   }
   showReminderDialog.value = false;
 }
 
 function removeReminder(
   token: Token,
-  reminder: { reminder: string; token_url: string }
+  reminder: GameReminder
 ) {
   token.reminders = (token.reminders ?? []).filter(
     (r) =>
-      r.reminder !== reminder.reminder && r.token_url !== reminder.token_url
+      !(
+        r.reminder === reminder.reminder && r.token_url === reminder.token_url
+      )
   );
 }
 
 function toggleIsDead(token: Token) {
-  token.is_dead = !token.is_dead;
+  const nextIsDead = !token.is_dead;
+  token.is_dead = nextIsDead;
   token.used_ghost_vote = false;
+  emitDeathToggled(token, nextIsDead);
+  promptForShroudReminder(token, nextIsDead ? "death" : "revive");
+}
+
+// Placing or removing a shroud by hand suggests the reminders that could
+// explain it, from the characters in play (like the official app).
+const showTrackingReminders = inject(
+  SHOW_TRACKING_REMINDERS_KEY,
+  () => ref(true),
+  true
+);
+const shroudPrompt = ref<{ mode: "death" | "revive"; token: Token } | null>(
+  null
+);
+const showShroudDialog = ref(false);
+
+const inPlayRoleIds = computed(() => {
+  const ids = new Set(props.inPlayRoleIds ?? []);
+  for (const token of props.tokens) {
+    if (token.role_id) ids.add(token.role_id);
+  }
+  return ids;
+});
+
+// For the reminder dialog's "In play only": the characters on
+// this page, their small tokens (a Drunk's Townsfolk, a Philosopher's choice)
+// and the ones passed in (Fabled, Loric, other pages). Undefined while no seat has a character, so
+// an empty grimoire still lists every reminder.
+const reminderDialogInPlayRoleIds = computed(() => {
+  if (!props.tokens.some((token) => token.role_id)) return undefined;
+  const ids = new Set(inPlayRoleIds.value);
+  for (const token of props.tokens) {
+    if (token.related_role_id) ids.add(token.related_role_id);
+  }
+  return [...ids];
+});
+
+function shroudSuggestionsFor(token: Token, mode: "death" | "revive") {
+  return reminders.value.filter((reminder) => {
+    if (!inPlayRoleIds.value.has(reminder.role_id)) return false;
+    if (reminder.type === "LEGACY") return false;
+    if (!showTrackingReminders.value && reminder.type === "TRACKING") {
+      return false;
+    }
+    return mode === "death"
+      ? shouldApplyShroudFromReminder(reminder, token)
+      : shouldRemoveShroudFromReminder(reminder.reminder);
+  });
+}
+
+const shroudSuggestions = computed(() =>
+  shroudPrompt.value
+    ? shroudSuggestionsFor(shroudPrompt.value.token, shroudPrompt.value.mode)
+    : []
+);
+
+function promptForShroudReminder(token: Token, mode: "death" | "revive") {
+  if (props.readonly) return;
+  // A death can always be a plain execution; a return needs a reminder.
+  if (mode === "revive" && shroudSuggestionsFor(token, mode).length === 0) {
+    return;
+  }
+  shroudPrompt.value = { mode, token };
+  showShroudDialog.value = true;
+}
+
+function selectShroudReminder(reminder: (typeof reminders.value)[number]) {
+  if (!shroudPrompt.value) return;
+  focusedToken.value = shroudPrompt.value.token;
+  selectReminder(reminder);
+  showShroudDialog.value = false;
+}
+
+function markShroudDeathAsExecution() {
+  if (!shroudPrompt.value) return;
+  emitDeathToggled(shroudPrompt.value.token, true, "EXECUTION");
+  showShroudDialog.value = false;
+}
+
+function markShroudDeathAsExile() {
+  if (!shroudPrompt.value) return;
+  emitDeathToggled(shroudPrompt.value.token, true, "EXILE");
+  showShroudDialog.value = false;
+}
+
+function openReminderDialogFromShroud() {
+  if (!shroudPrompt.value) return;
+  const token = shroudPrompt.value.token;
+  showShroudDialog.value = false;
+  openReminderDialog(token);
 }
 
 function toggleUsedGhostVote(token: Token) {

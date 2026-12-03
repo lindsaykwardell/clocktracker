@@ -30,11 +30,10 @@
                         :to="`/@${me.data.username}?view=games`"
                         class="underline"
                     >
-                        View all games
+                    View all games
                     </nuxt-link>
                 </template>
             </Alert>
-
             <section
                 class="flex flex-col text-black dark:text-white w-full lg:w-4/5 m-auto my-4 rounded shadow-lg relative"
             >
@@ -69,6 +68,7 @@
                                         <Token
                                             :character="last_character"
                                             size="md"
+                                            alignmentArt
                                         />
                                     </nuxt-link>
                                 </template>
@@ -77,6 +77,7 @@
                                         <Token
                                             :character="last_character"
                                             size="md"
+                                            alignmentArt
                                         />
                                     </div>
                                 </template>
@@ -179,11 +180,10 @@
                                         >
                                             {{ last_character.alignment }}
                                             <div
-                                                v-html="
-                                                    displayWinIconSvg(game.data)
-                                                "
                                                 class="mb-1 text-black dark:text-white"
-                                            ></div>
+                                            >
+                                                <WinIcon :result="gameResult(game.data)" />
+                                            </div>
                                         </span>
                                         <template v-else>
                                             <div
@@ -224,13 +224,10 @@
                                                                 .length -
                                                                 1
                                                         "
-                                                        v-html="
-                                                            displayWinIconSvg(
-                                                                game.data,
-                                                            )
-                                                        "
                                                         class="mb-1 text-black dark:text-white"
-                                                    ></div>
+                                                    >
+                                                        <WinIcon :result="gameResult(game.data)" />
+                                                    </div>
                                                 </span>
                                             </div>
                                         </template>
@@ -260,6 +257,17 @@
                                             : "Evil Won"
                                     }}
                                 </div>
+                                <div
+                                    v-if="endTriggerSummary"
+                                    class="metadata-item"
+                                >
+                                    <span class="metadata-label"
+                                        >End Trigger</span
+                                    >
+                                    {{ endTriggerSummary }}
+                                </div>
+                            </div>     
+                            <div class="metadata-row">   
                                 <div
                                     v-if="storytellers.length"
                                     class="metadata-item"
@@ -544,7 +552,7 @@
                                 game.data.associated_script?.version &&
                                 !isBaseScript(game.data.script)
                             "
-                            class="my-1 text-sm text-muted"
+                            class="my-1 text-sm text-stone-600 dark:text-stone-400"
                         >
                             {{ game.data.script }}
                             <template v-if="game.data.ls_game_id">
@@ -666,14 +674,29 @@
                             game.data.script,
                             !!game.data.associated_script?.background,
                         ),
+                        'grimoire--night':
+                            game.data.grimoire[grimPage]?.page_type === 'NIGHT',
                     }"
                 >
+                    <div class="grimoire-title-wrapper">
+                      <div class="grimoire-title">
+                        {{
+                            game.data.grimoire[grimPage]?.title?.trim() ||
+                            `Page ${grimPage + 1}`
+                        }}
+                      </div>
+                      <div class="grimoire-pager">
+                        Page {{ grimPage + 1 }} of
+                        {{ game.data.grimoire.length }}
+                      </div>
+                    </div>
                     <Button
                         type="button"
                         @click="grimPage -= 1"
                         v-if="grimPage !== 0"
                         icon="journal-prev"
-                        class="absolute bottom-1 left-1 z-10"
+                        class="absolute bottom-1 left-1 z-20"
+                        size="sm"
                     >
                         <span> Previous page </span>
                     </Button>
@@ -682,7 +705,8 @@
                         v-if="grimPage !== game.data.grimoire.length - 1"
                         @click="grimPage += 1"
                         icon="journal-next"
-                        class="absolute bottom-1 right-1 z-10"
+                        class="absolute bottom-1 right-1 z-20"
+                        size="sm"
                     >
                         <span> Next page </span>
                     </Button>
@@ -691,10 +715,15 @@
                             :tokens="game.data.grimoire[grimPage].tokens as any"
                             readonly
                             :canClaimSeat="canClaimSeat"
+                            :deathTooltips="deathTooltipsForPage"
                             @claimSeat="claimSeat"
                         />
                         <div
-                            v-if="grimPage === game.data.grimoire.length - 1"
+                            v-if="
+                                grimPage === game.data.grimoire.length - 1 &&
+                                (game.data?.win_v2 === WinStatus_V2.GOOD_WINS ||
+                                    game.data?.win_v2 === WinStatus_V2.EVIL_WINS)
+                            "
                             class="winning-team"
                             :class="
                                 game.data?.win_v2 === WinStatus_V2.GOOD_WINS
@@ -711,12 +740,6 @@
                             </span>
                             won!
                         </div>
-                    </div>
-                    <div
-                        class="text-center bg-gradient-to-b from-transparent via-stone-800 to-stone-800"
-                    >
-                        Page {{ grimPage + 1 }} of
-                        {{ game.data.grimoire.length }}
                     </div>
                 </div>
                 <div
@@ -749,7 +772,7 @@
                     id="menu-controls"
                 >
                     <Menu v-slot="{ open }">
-                        <MenuButton>
+                        <MenuButton aria-label="Game options">
                             <IconUI id="dots" :rounded="true" shadow />
                         </MenuButton>
                         <transition
@@ -760,11 +783,10 @@
                             leave-from-class="transform scale-100 opacity-100"
                             leave-to-class="transform scale-95 opacity-0"
                         >
-                            <div v-show="open">
-                                <MenuItems
-                                    static
-                                    class="ct-contextual-links right-0"
-                                >
+                            <MenuItems
+                                v-if="open"
+                                class="ct-contextual-links right-0"
+                            >
                                     <div
                                         v-if="
                                             game.data
@@ -927,12 +949,19 @@
                                             </ButtonSubmenu>
                                         </MenuItem>
                                     </div>
-                                </MenuItems>
-                            </div>
+                            </MenuItems>
                         </transition>
                     </Menu>
                 </div>
             </section>
+            <!-- Below the card, so another game's script isn't read before
+                 this one's title; on wide screens its sides float beside
+                 the card instead. -->
+            <GameNavigationBar
+                :gameId="gameId"
+                :ownGame="isMe"
+                :username="ownerUsername"
+            />
         </template>
         <template v-else>
             <Loading class="h-screen" />
@@ -941,9 +970,20 @@
 </template>
 
 <script setup lang="ts">
-import { WinStatus_V2 } from "~/composables/useGames";
+import {
+    GameEndTrigger,
+    GameEndTriggerCause,
+    GameEndTriggerType,
+    WinStatus_V2,
+    GrimoireEventType,
+    GrimoireEventCause,
+} from "~/composables/useGames";
+import {
+    getEndTriggerSubtypeOptions,
+    parseEndTriggerSubtype,
+} from "~/composables/endTriggerSubtypeConfig";
 import type { GameRecord } from "~/composables/useGames";
-import { displayWinIconSvg } from "~/composables/useGames";
+import { gameResult } from "~/composables/useGames";
 import dayjs from "dayjs";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/vue";
 import { Status } from "~/composables/useFetchStatus";
@@ -1037,6 +1077,12 @@ async function shareGame() {
   }
 }
 
+// For the Newer/Older navigation below the card (from the script: down
+// there in the template, vue-tsc no longer knows the game has loaded).
+const ownerUsername = computed(() =>
+    game.value.status === Status.SUCCESS ? game.value.data.user.username : "",
+);
+
 const isMe = computed(() => {
     if (user.value && game.value.status === Status.SUCCESS) {
         return user.value.id === game.value.data.user_id;
@@ -1079,22 +1125,29 @@ if (meta?.user) {
     const script = meta.script;
     const dateStr = dayjs(meta.date).format("MMMM D, YYYY");
     const image = meta.associated_script?.logo ?? scriptLogo(script as string);
+    // The name is empty when it's hidden from you (a friends-only profile),
+    // and a game can have no script: leave out what's missing.
+    const title =
+        [displayName, script].filter((part) => !!part).join(" - ") || "Game";
+    const description = `${script ? `Game of ${script}` : "Game"}${
+        displayName ? ` played by ${displayName}` : ""
+    } on ${dateStr}.`;
 
     useHead({
-        title: `${displayName} - ${script}`,
+        title: title,
         meta: [
             {
                 key: "description",
                 name: "description",
-                content: `Game of ${script} played by ${displayName} on ${dateStr}.`,
+                content: description,
             },
             {
                 property: "og:title",
-                content: `${displayName} - ${script}`,
+                content: title,
             },
             {
                 property: "og:description",
-                content: `Game of ${script} played by ${displayName} on ${dateStr}.`,
+                content: description,
             },
             {
                 property: "og:image",
@@ -1114,11 +1167,11 @@ if (meta?.user) {
             },
             {
                 property: "twitter:title",
-                content: `${displayName} - ${script}`,
+                content: title,
             },
             {
                 property: "twitter:description",
-                content: `Game of ${script} played by ${displayName} on ${dateStr}.`,
+                content: description,
             },
             {
                 property: "twitter:image",
@@ -1131,6 +1184,242 @@ if (meta?.user) {
 const last_character = computed(() => {
     return games.getLastCharater(gameId);
 });
+
+const endTriggerSummary = computed(() => {
+    if (game.value.status !== Status.SUCCESS) return "";
+    const data = game.value.data;
+    if (!data.end_trigger || data.end_trigger === GameEndTrigger.NOT_RECORDED)
+        return "";
+
+    const triggerCauseLabel = (() => {
+        switch (data.end_trigger_cause) {
+            case GameEndTriggerCause.ABILITY:
+                return "an ability";
+            case GameEndTriggerCause.NOMINATION:
+                return "a nomination";
+            case GameEndTriggerCause.FAILED_ABILITY:
+                return "a failed ability";
+            default:
+                return "";
+        }
+    })();
+
+    let character = data.end_trigger_role?.name ?? "";
+    let player = "";
+
+    if (data.end_trigger_participant_id && data.grimoire?.length) {
+        const token = data.grimoire[data.grimoire.length - 1].tokens.find(
+            (t) =>
+                t.grimoire_participant_id === data.end_trigger_participant_id,
+        );
+        if (token) {
+            if (!character) character = token.role?.name ?? "";
+            player = token.player_name ?? "";
+        }
+    }
+
+    // "the Evil Twin (ClockTrackerDeveloper)": the same pattern as the
+    // ability labels below, and it reads well in every sentence (a plain
+    // possessive on "ClockTrackerDeveloper the Evil Twin" didn't).
+    const actorLabel = character
+        ? `${roleArticle(character)}${character}${player ? ` (${player})` : ""}`
+        : player;
+
+    const subtype = parseEndTriggerSubtype(
+        data.end_trigger_subtype || data.end_trigger_note,
+    );
+    const subtypeLabel = subtype
+        ? getEndTriggerSubtypeOptions(data.end_trigger_role_id).find(
+              (option) => option.value === subtype,
+          )?.label || ""
+        : "";
+
+    const details = [subtypeLabel].filter(Boolean).join(" - ");
+    const noteText = (data.end_trigger_note || "").trim();
+    const actorAbilityLabel = character
+        ? `Ability of ${roleArticle(character)}${character}${player ? ` (${player})` : ""}`
+        : "Additional win condition";
+    const actorAbilityCauseLabel = character
+        ? `the ability of ${roleArticle(character)}${character}${player ? ` (${player})` : ""}`
+        : "an additional win condition";
+    const genericAbilityCauseLabel = character
+        ? actorAbilityCauseLabel
+        : "an ability";
+
+    const triggerEventLabel = (() => {
+        switch (data.end_trigger_type) {
+            case GameEndTriggerType.DEATH:
+                return "a death";
+            case GameEndTriggerType.EXECUTION:
+                return "an execution";
+            case GameEndTriggerType.CHARACTER_CHANGE:
+                return "a character change";
+            case GameEndTriggerType.EXTRA_WIN_CONDITION:
+                return "an additional win condition";
+            case GameEndTriggerType.OTHER:
+                return "another trigger";
+            default:
+                return "";
+        }
+    })();
+
+    const triggerCauseText = (() => {
+        if (!triggerEventLabel) return "";
+        if (actorLabel) {
+            switch (data.end_trigger_cause) {
+                case GameEndTriggerCause.ABILITY:
+                    return `${triggerEventLabel} caused by ${actorAbilityCauseLabel}`;
+                case GameEndTriggerCause.FAILED_ABILITY:
+                    return `${triggerEventLabel} caused by the failed ability of ${actorLabel}`;
+                case GameEndTriggerCause.NOMINATION:
+                    return data.end_trigger_type ===
+                        GameEndTriggerType.EXECUTION
+                        ? `a nomination by ${actorLabel} led to an execution`
+                        : `${triggerEventLabel} by nomination from ${actorLabel}`;
+                default:
+                    return triggerEventLabel;
+            }
+        }
+
+        if (triggerCauseLabel) {
+            return `${triggerEventLabel} caused by ${triggerCauseLabel}`;
+        }
+        return triggerEventLabel;
+    })();
+
+    switch (data.end_trigger) {
+        case GameEndTrigger.NO_LIVING_DEMON:
+            if (data.end_trigger_cause === GameEndTriggerCause.ABILITY) {
+                return `No living Demon remained due to ${genericAbilityCauseLabel}`;
+            }
+            return triggerCauseText
+                ? `No living Demon remained after ${triggerCauseText}`
+                : "No living Demon remained";
+        case GameEndTrigger.TWO_PLAYERS_LEFT_ALIVE:
+            if (data.end_trigger_cause === GameEndTriggerCause.ABILITY) {
+                return `Two players left alive due to ${genericAbilityCauseLabel}`;
+            }
+            return triggerCauseText
+                ? `Two players left alive after ${triggerCauseText}`
+                : "Two players left alive";
+        case GameEndTrigger.GAME_ENDED_EARLY:
+            return noteText
+                ? `Game ended early - ${noteText}`
+                : "Game ended early";
+        case GameEndTrigger.OTHER:
+            return noteText ? noteText : "Another reason";
+        case GameEndTrigger.ADDITIONAL_WIN_CONDITION: {
+            return details
+                ? `${actorAbilityLabel} (${details})`
+                : actorAbilityLabel;
+        }
+        default:
+            return "End trigger recorded.";
+    }
+});
+
+const deathTooltipsForPage = computed(() => {
+    if (game.value.status !== Status.SUCCESS) return {};
+    const data = game.value.data;
+    const pageIndex = grimPage.value;
+    const page = data.grimoire?.[pageIndex];
+    if (!page) return {};
+
+    const getTokenByParticipant = (pIndex: number, participantId: string) => {
+        const p = data.grimoire?.[pIndex];
+        if (!p) return null;
+        return (
+            p.tokens.find(
+                (token) =>
+                    token.grimoire_participant_id === participantId,
+            ) || null
+        );
+    };
+
+    const tooltips: Record<number, string> = {};
+
+    const grimoireEventsByParticipant = new Map<string, { page: number; revival: boolean; event: typeof data.grimoire_events[number] }>();
+
+    data.grimoire_events
+        .filter((event) => event.grimoire_page <= pageIndex)
+        .forEach((event) => {
+            const isDeathTimelineEvent =
+                event.event_type === GrimoireEventType.NOT_RECORDED ||
+                event.event_type === GrimoireEventType.DEATH ||
+                event.event_type === GrimoireEventType.EXECUTION ||
+                event.event_type === GrimoireEventType.EXILE ||
+                event.event_type === GrimoireEventType.REVIVE;
+            if (!isDeathTimelineEvent) return;
+            const existing = grimoireEventsByParticipant.get(event.participant_id);
+            if (!existing || event.grimoire_page >= existing.page) {
+                grimoireEventsByParticipant.set(event.participant_id, {
+                    page: event.grimoire_page,
+                    revival: event.event_type === GrimoireEventType.REVIVE,
+                    event,
+                });
+            }
+        });
+
+    grimoireEventsByParticipant.forEach((entry, participantId) => {
+        if (entry.revival) return;
+        const event = entry.event;
+            const currentToken = getTokenByParticipant(pageIndex, participantId);
+            if (!currentToken) return;
+            const seat = currentToken.order;
+            const typeLabel =
+                event.event_type === GrimoireEventType.EXECUTION
+                    ? "Executed"
+                    : event.event_type === GrimoireEventType.EXILE
+                        ? "Exiled"
+                        : "Died";
+            const causeLabel =
+                event.cause === GrimoireEventCause.NOMINATION
+                    ? "nomination"
+                    : event.cause === GrimoireEventCause.CALL_FOR_EXILE
+                        ? "call for exile"
+                        : event.cause === GrimoireEventCause.ABILITY
+                        ? "ability"
+                        : null;
+
+            let byText = "";
+            if (event.by_participant_id) {
+                const byToken = getTokenByParticipant(
+                    event.grimoire_page,
+                    event.by_participant_id,
+                );
+                if (byToken) {
+                    const byRole = byToken.role?.name || "Unknown role";
+                    const byPlayer = byToken.player_name || "Unknown player";
+                    const byRoleLabel = `${roleArticle(byRole)}${byRole}`;
+                    if (causeLabel) {
+                        byText = ` of ${byRoleLabel} (${byPlayer})`;
+                    } else {
+                        byText = ` by ${byRoleLabel} (${byPlayer})`;
+                    }
+                }
+            }
+
+            if (event.cause === GrimoireEventCause.CALL_FOR_EXILE) {
+                // "Exiled, called for by the No Dashii (Sven)"
+                tooltips[seat] = byText
+                    ? `${typeLabel}, called for${byText.replace(/^ of /, " by ")}`
+                    : `${typeLabel}, called for`;
+            } else if (causeLabel) {
+                tooltips[seat] = `${typeLabel} by ${causeLabel}${byText}`;
+            } else {
+                tooltips[seat] = `${typeLabel}${byText}`;
+            }
+        });
+
+    return tooltips;
+});
+
+function roleArticle(name: string): "" | "the " {
+    const pluralRoles = ["Legion", "Lil' Monsta", "Riot"];
+    if (pluralRoles.includes(name)) return "";
+    if (name.startsWith("The ")) return "";
+    return "the ";
+}
 
 function isStorytellerAFriend(storyteller: string) {
     if (friends.isFriend(storyteller.replace("@", "") || "")) {
@@ -1461,6 +1750,7 @@ onMounted(() => {
 
 .winning-team {
     position: absolute;
+    z-index: 1;
     inset-block-start: 50%;
     inset-inline-start: 50%;
     transform: translate(-50%, -50%);
@@ -1505,19 +1795,6 @@ onMounted(() => {
 </style>
 
 <style>
-.grimoire {
-    .overflow-scroll {
-        /* Compensate scrollbars (and page count) so tokens are centered */
-        /* padding-inline-start: 1rem; */
-        padding-block-start: 3.25rem;
-        padding-block-end: 1.5rem;
-
-        /* scrollbar-width: thin; */
-        scrollbar-color: oklch(44.4% 0.011 73.639) transparent;
-        scrollbar-gutter: stable;
-    }
-}
-
 .notes {
     h1 {
         @apply text-3xl font-sorts;
@@ -1606,6 +1883,6 @@ onMounted(() => {
 
 .metadata-label {
     /* @apply text-xs text-stone-500 dark:text-stone-400 uppercase; */
-    @apply text-sm text-stone-500 dark:text-stone-400;
+    @apply text-sm text-stone-600 dark:text-stone-400;
 }
 </style>

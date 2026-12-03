@@ -10,7 +10,7 @@ export default <Partial<Config>>{
         gothic: ["Trade Gothic", "sans-serif"],
       },
       colors: {
-        
+
         "primary-dark": colors.purple[900],
         "primary-darkest": colors.purple[950],
         secondary: colors.stone[600],
@@ -25,7 +25,7 @@ export default <Partial<Config>>{
         primary: colors.purple[700],
         "primary-content": colors.purple[100],
         positive: colors.emerald[400],
-        "positive-content": colors.emerald[900],
+        "positive-content": colors.emerald[950],
         caution: colors.amber[400],
         "caution-content": colors.amber[900],
         negative: colors.rose[500],
@@ -40,7 +40,8 @@ export default <Partial<Config>>{
         "bgstats-grey-content": "#ffffff",
         "bgstats-green": "#1c8e55",
         digital: "#00C2A8",
-        
+        grimtitle: "#A59084",
+
         // Dark theme
         "dark-primary": colors.purple[600],
         "discord-dark": "#4752C4",

@@ -29,6 +29,25 @@ export default defineEventHandler(async (handler) => {
       is_admin: true,
       privacy: true,
       charts: true,
+      role_stat_cards: {
+        include: {
+          role: {
+            select: {
+              id: true,
+              name: true,
+              ability: true,
+              token_url: true,
+              type: true,
+              initial_alignment: true,
+            },
+          },
+        },
+        orderBy: [
+          {
+            created_at: "asc",
+          },
+        ],
+      },
       bgg_username: true,
       enable_bgstats: true,
       discord_id: true,
@@ -133,7 +152,7 @@ export default defineEventHandler(async (handler) => {
         await prisma.userSettings.findFirst({
           where: {
             username: {
-              equals: user.user_metadata.full_name,
+              equals: user.user_metadata?.full_name,
               mode: "insensitive",
             },
           },
@@ -191,6 +210,25 @@ export default defineEventHandler(async (handler) => {
       is_admin: true,
       privacy: true,
       charts: true,
+      role_stat_cards: {
+        include: {
+          role: {
+            select: {
+              id: true,
+              name: true,
+              ability: true,
+              token_url: true,
+              type: true,
+              initial_alignment: true,
+            },
+          },
+        },
+        orderBy: [
+          {
+            created_at: "asc",
+          },
+        ],
+      },
       bgg_username: true,
       enable_bgstats: true,
       opt_into_testing: true,

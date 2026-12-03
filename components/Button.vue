@@ -48,6 +48,8 @@
 </template>
 
 <script setup lang="ts">
+import type { UiIconId } from "~/utils/uiIcons";
+
 const props = withDefaults(
   defineProps<{
     component?: string;
@@ -59,7 +61,7 @@ const props = withDefaults(
     wide?: boolean;
     circular?: boolean;
     removableTag?: boolean;
-    icon?: string;
+    icon?: UiIconId;
     iconSize?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
     iconSpin?: boolean;
     iconColor?: "primary" | "neutral" | "positive" | "caution" | "negative" | "bgg";
@@ -115,7 +117,7 @@ const sizeClass = computed(() => {
 });
 
 const shapeClass = computed(() => {
-  if (props.display === 'icon-only') {
+  if (props.display === 'icon-only' && props.variant !== 'link') {
     if (props.circular) {
       return "ct-btn-circle";
     } else {
@@ -215,6 +217,9 @@ const computedClasses = computed(() => {
 
       &:where(.dark, .dark *) {
         --btn-color: theme(colors.dark-primary);
+        --btn-soft-fg: theme(colors.purple.400);
+        /* purple-600 is 3.7:1 as text on the dark background */
+        --btn-link-fg: theme(colors.purple.400);
       }
     }
 
@@ -246,21 +251,41 @@ const computedClasses = computed(() => {
     &-positive {
       --btn-color: theme(colors.positive);
       --btn-fg: theme(colors.positive-content);
+      --btn-soft-fg: theme(colors.emerald.800);
+
+      &:where(.dark, .dark *) {
+        --btn-soft-fg: initial;
+      }
     }
 
     &-caution {
       --btn-color: theme(colors.caution);
       --btn-fg: theme(colors.caution-content);
+      --btn-soft-fg: theme(colors.amber.800);
+
+      &:where(.dark, .dark *) {
+        --btn-soft-fg: initial;
+      }
     }
 
     &-negative {
       --btn-color: theme(colors.negative);
       --btn-fg: theme(colors.negative-content);
+      --btn-soft-fg: theme(colors.rose.700);
+
+      &:where(.dark, .dark *) {
+        --btn-soft-fg: theme(colors.rose.400);
+      }
     }
 
     &-discord {
       --btn-color: theme(colors.discord);
-      --btn-fg: theme(colors.discord-content)
+      --btn-fg: theme(colors.discord-content);
+      --btn-soft-fg: theme(colors.discord-dark);
+
+      &:where(.dark, .dark *) {
+        --btn-soft-fg: theme(colors.indigo.300);
+      }
     }
 
     &-bgg {
@@ -463,9 +488,11 @@ const computedClasses = computed(() => {
     text-decoration-line: none;
   }
 
+  /* --btn-link-fg: a shade of the color that reaches 4.5:1 as text on the
+     page, for colors that don't themselves (primary in dark mode). */
   .ct-btn-link:not(.ct-btn-disabled,.ct-btn:disabled,.ct-btn[disabled]),
   .ct-btn-link-underline:not(.ct-btn-disabled,.ct-btn:disabled,.ct-btn[disabled]) {
-    --btn-fg: var(--btn-color,var(--color-base-content));
+    --btn-fg: var(--btn-link-fg, var(--btn-color,var(--color-base-content)));
   }
 
   .ct-btn-link:is(.ct-btn-active,:hover,:active:focus,:focus-visible),
@@ -476,9 +503,11 @@ const computedClasses = computed(() => {
 
 
   /* Soft */
+  /* --btn-soft-fg: a shade of the color that reaches 4.5:1 on the soft tint,
+     for colors too light (or, in dark mode, too dark) to be text themselves. */
   .ct-btn-soft:not(.ct-btn-active,:hover,:active:focus,:focus-visible,:disabled,[disabled],.ct-btn-disabled) {
     --btn-shadow:"";
-    --btn-fg: var(--btn-color,var(--color-base-content));
+    --btn-fg: var(--btn-soft-fg, var(--btn-color,var(--color-base-content)));
     --btn-bg: var(--btn-color,var(--color-base-content));
     --btn-border:var(--btn-color,var(--color-base-content));
   }
@@ -493,7 +522,7 @@ const computedClasses = computed(() => {
   @media(hover: none) {
     .ct-btn-soft:not(.ct-btn-active,:active,:focus-visible):hover {
       --btn-shadow:"";
-      --btn-fg: var(--btn-color,var(--color-base-content));
+      --btn-fg: var(--btn-soft-fg, var(--btn-color,var(--color-base-content)));
       --btn-bg: var(--btn-color,var(--color-base-content));
       --btn-border: var(--btn-color,var(--color-base-content));
     }

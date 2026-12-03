@@ -8,6 +8,7 @@
             Staging environment. Administrator access only.
         </span>
     </div>
+    <WinIconSprite />
     <NuxtPage />
     <RateLimitNotice />
     <AnnouncementDialog
@@ -276,8 +277,110 @@ ChartJS.defaults.set("animation", false as unknown as Record<string, unknown>);
 </script>
 
 <style>
+/* Keep room for the scrollbar on every page, so content doesn't shift
+   sideways between pages (or tabs) that do and don't scroll. */
+html {
+    scrollbar-gutter: stable;
+}
+
 body {
     @apply bg-stone-50 dark:bg-stone-800 font-gothic dark:text-stone-100;
+}
+
+/*
+ * Games at the top of a profile: whole rows only. The game grid fits
+ * floor(width / 360px) tiles per row (260px below md), so the grid's own width
+ * says how many columns there are. Show one row from three columns up, three
+ * rows of two, two rows of one, and hide the rest. Used by UserProfile and
+ * ProfileSkeleton.
+ */
+.profile-games {
+    container-type: inline-size;
+}
+
+@media (max-width: 767.98px) {
+    @container (max-width: 519.98px) {
+        .profile-games > ul > li:nth-child(n + 3) { display: none; }
+    }
+    @container (min-width: 520px) {
+        .profile-games > ul > li:nth-child(n + 7) { display: none; }
+    }
+}
+
+@media (min-width: 768px) {
+    @container (max-width: 719.98px) {
+        .profile-games > ul > li:nth-child(n + 3) { display: none; }
+    }
+    @container (min-width: 720px) and (max-width: 1079.98px) {
+        .profile-games > ul > li:nth-child(n + 7) { display: none; }
+    }
+    @container (min-width: 1080px) and (max-width: 1439.98px) {
+        .profile-games > ul > li:nth-child(n + 4) { display: none; }
+    }
+    @container (min-width: 1440px) and (max-width: 1799.98px) {
+        .profile-games > ul > li:nth-child(n + 5) { display: none; }
+    }
+    @container (min-width: 1800px) and (max-width: 2159.98px) {
+        .profile-games > ul > li:nth-child(n + 6) { display: none; }
+    }
+    @container (min-width: 2160px) and (max-width: 2519.98px) {
+        .profile-games > ul > li:nth-child(n + 7) { display: none; }
+    }
+    @container (min-width: 2520px) and (max-width: 2879.98px) {
+        .profile-games > ul > li:nth-child(n + 8) { display: none; }
+    }
+    @container (min-width: 2880px) and (max-width: 3239.98px) {
+        .profile-games > ul > li:nth-child(n + 9) { display: none; }
+    }
+    @container (min-width: 3240px) {
+        .profile-games > ul > li:nth-child(n + 10) { display: none; }
+    }
+}
+
+/*
+ * Skeleton placeholders: a soft highlight sweeping left to right. The
+ * gradient is fixed to the viewport, so every block on the page shows the
+ * same sweep at once instead of each block shimmering on its own.
+ */
+.skeleton-block {
+    background-color: rgb(214 211 209 / 0.55); /* stone-300 */
+    background-image: linear-gradient(
+        100deg,
+        transparent 30%,
+        rgb(255 255 255 / 0.55) 50%,
+        transparent 70%
+    );
+    background-size: 200vw 100%;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    animation: skeleton-sweep 1.6s linear infinite;
+}
+
+.dark .skeleton-block {
+    background-color: rgb(41 37 36 / 0.9); /* stone-800 */
+    background-image: linear-gradient(
+        100deg,
+        transparent 30%,
+        rgb(255 255 255 / 0.06) 50%,
+        transparent 70%
+    );
+}
+
+@keyframes skeleton-sweep {
+    /* Moving the background to the right moves the light band to the right. */
+    from {
+        background-position: -100vw 0;
+    }
+    to {
+        background-position: 100vw 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton-block {
+        animation: none;
+        background-image: none;
+    }
 }
 
 .ct-card {
@@ -314,13 +417,18 @@ body {
     }
 }
 
+.ct-contextual-links,
+.ct-contextual-links-compact {
+  @apply absolute right-0 z-10;
+  @apply flex flex-col items-start;
+  @apply overflow-hidden whitespace-nowrap;
+  @apply bg-stone-100 dark:bg-stone-900 rounded shadow-md;
+  @apply rounded shadow-md;
+  @apply divide-y divide-stone-100 dark:divide-stone-900;
+}
+
 .ct-contextual-links {
-    @apply absolute right-0 z-10;
-    @apply flex flex-col items-start min-w-[150px];
-    @apply divide-y divide-stone-100 dark:divide-stone-900;
-    @apply overflow-hidden whitespace-nowrap;
-    @apply bg-stone-100 dark:bg-stone-900 rounded shadow-md;
-    @apply rounded shadow-md;
+  @apply min-w-[150px] z-10;
 }
 
 :root {
@@ -368,5 +476,107 @@ body {
 .v-select {
     white-space: nowrap;
     position: relative;
+}
+
+/* Grimoire chrome shared by the game page and GameEditor (add/edit game).
+   Kept global so it is present no matter which page is loaded first. */
+.grimoire {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    display: block;
+    inset: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  &::before {
+    background: url("/img/ui/cloud-pattern.webp");
+    opacity: 0;
+  }
+
+  &::after {
+    background-color: theme(colors.indigo.950);
+    opacity: 0;
+  }
+
+  &--night {
+    &::before {
+      opacity: .2;
+    }
+
+    &::after {
+      opacity: .4;
+    }
+  }
+
+  .overflow-scroll {
+    /* Compensate scrollbars (and page count) so tokens are centered */
+    padding-inline-start: 1rem;
+    padding-block-start: 5rem;
+    padding-block-end: 5rem;
+
+    scrollbar-width: thin;
+    scrollbar-color: oklch(44.4% 0.011 73.639) transparent;
+    scrollbar-gutter: stable;
+  }
+}
+
+.grimoire-title-wrapper {
+  @apply absolute w-full flex flex-col justify-center items-center;
+
+  inset-block-start: 1rem;
+  z-index: 10;
+}
+
+.grimoire-title {
+  @apply font-sorts font-semibold text-lg text-stone-800;
+
+  position: relative;
+  min-inline-size: 12rem;
+  margin-inline: 16px;
+  padding: .825rem 1rem .75rem;
+  text-align: center;
+  line-height: 1.25rem;
+  background-color: theme(colors.amber.50);
+  border: 2px solid theme(colors.grimtitle);
+  outline: 1px solid theme(colors.grimtitle);
+  outline-offset: -5px;
+
+  &::before,
+  &::after {
+    content: "";
+    background-image: url('/img/ui/vector.svg');
+    width: 16px;
+    height: 27px;
+    background-size: 16px;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: absolute;
+    right: -18px;
+    top: 0;
+    bottom: 0;
+    margin-block: auto;
+  }
+
+  &::before {
+    right: auto;
+    left: -18px;
+    transform: rotate(-180deg);
+  }
+}
+
+.grimoire-pager {
+  @apply text-xs text-black;
+
+  position: relative;
+  z-index: 1;
+  padding: .125rem .25rem;
+  background: theme(colors.amber.50);
+  border: 1px solid theme(colors.grimtitle);
+  border-block-start: none;
+  border-end-start-radius: 0.375rem;
+  border-end-end-radius: 0.375rem;
 }
 </style>

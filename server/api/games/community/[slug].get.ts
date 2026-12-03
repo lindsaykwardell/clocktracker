@@ -4,6 +4,7 @@ import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
 import type { GameRecord } from "~/server/utils/anonymizeGame";
 import { prisma } from "~/server/utils/prisma";
 import { hasPermission } from "~/server/utils/permissions";
+import { reminderTokenWithType } from "~/server/utils/reminderTokenLinks";
 
 export default defineProtectedHandler("games-stats", async (handler) => {
   const me: User | null = handler.context.user;
@@ -70,6 +71,8 @@ export default defineProtectedHandler("games-stats", async (handler) => {
       parent_game_id: null,
     },
     include: {
+      grimoire_events: true,
+      end_trigger_role: true,
       ls_game: {
         select: {
           campaign: {
@@ -143,6 +146,8 @@ export default defineProtectedHandler("games-stats", async (handler) => {
               grimoire_id: true,
               player_name: true,
               player_id: true,
+              grimoire_participant_id: true,
+              reminders: reminderTokenWithType,
               created_at: true,
               role: {
                 select: {
