@@ -13,7 +13,10 @@ export default defineEventHandler(async (handler) => {
     });
   }
 
-  const year = new Date().getFullYear();
+  // The review is open in December and January; in January it covers last year.
+  const now = new Date();
+  const year =
+    now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
   const yearInReview = await prisma.yearInReview.findFirst({
     where: {
       user_id: me.id,
@@ -30,8 +33,8 @@ export default defineEventHandler(async (handler) => {
       },
     });
 
-    return newYearInReview.id;
+    return { id: newYearInReview.id, year };
   }
 
-  return yearInReview.id;
+  return { id: yearInReview.id, year };
 });

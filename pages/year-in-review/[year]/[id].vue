@@ -107,12 +107,10 @@
       </div>
     </section>
     <section
-      v-if="data.win_rate > 1 && data.loss_rate > 1"
+      v-if="winRatePercent !== null"
       :class="{
-        'bg-blue-900':
-          Math.round((data.win_rate / data.games_played) * 100) > 0.5,
-        'bg-red-900':
-          Math.round((data.win_rate / data.games_played) * 100) < 0.5,
+        'bg-green-900': winRatePercent > 50,
+        'bg-red-900': winRatePercent < 50,
       }"
     >
       <h3 class="text-center font-sorts text-3xl md:text-4xl pb-4">
@@ -121,49 +119,47 @@
       <div class="flex flex-col md:flex-row justify-around items-center gap-12">
         <div class="text-center md:w-2/3 flex flex-col gap-5">
           <div class="text-lg md:text-3xl md:w-2/3">
-            You won {{ data.win_rate }} games and lost
-            {{ data.loss_rate }} games this year, for an average of a
-            {{ Math.round((data.win_rate / data.games_played) * 100) }}% win
-            rate.
+            You won {{ gameCount(data.win_rate) }} and lost
+            {{ gameCount(data.loss_rate) }} this year, for an average of a
+            {{ winRatePercent }}% win rate.
           </div>
-          <div class="text-lg md:text-3xl md:w-2/3">
+          <div v-if="data.win_rate > 0" class="text-lg md:text-3xl md:w-2/3">
             Of the {{ data.win_rate }} games you won,
             {{ data.win_rate_good }} were as a good character and
             {{ data.win_rate_evil }} were as an evil character.
           </div>
-          <div class="text-lg md:text-3xl md:w-2/3">
-            You won the most games in {{ wonMostInMonth?.month }} with
-            {{ wonMostInMonth?.win }} wins. Keep it up!
+          <div
+            v-if="wonMostInMonth && wonMostInMonth.win > 0"
+            class="text-lg md:text-3xl md:w-2/3"
+          >
+            You won the most games in {{ wonMostInMonth.month }} with
+            {{ wonMostInMonth.win }}
+            {{ wonMostInMonth.win === 1 ? "win" : "wins" }}. Keep it up!
           </div>
         </div>
         <div class="flex justify-center flex-col items-center md:w-1/3 gap-5">
           <div class="flex justify-around items-end w-full">
             <Token
+              v-if="mostWinningRole"
               :character="{
-                name: mostWinningRole?.role.name,
-                role: mostWinningRole?.role,
+                name: mostWinningRole.role.name,
+                role: mostWinningRole.role,
               }"
               size="lg"
               class="drop-shadow-glow"
             />
             <Token
+              v-if="mostLosingRole"
               :character="{
-                name: mostLosingRole?.role.name,
-                role: mostLosingRole?.role,
+                name: mostLosingRole.role.name,
+                role: mostLosingRole.role,
               }"
               size="md"
               class="sepia"
             />
           </div>
-          <div class="md:text-2xl text-center">
-            You won the most as the {{ mostWinningRole?.role.name }} ({{
-              mostWinningRole?.win_count
-            }}
-            {{ mostWinningRole?.win_count === 1 ? "game" : "games" }}) <br />and
-            lost the most as the {{ mostLosingRole?.role.name }} ({{
-              mostLosingRole?.loss_count
-            }}
-            {{ mostLosingRole?.loss_count === 1 ? "game" : "games" }}).
+          <div v-if="roleWinLossSentence" class="md:text-2xl text-center">
+            {{ roleWinLossSentence }}
           </div>
         </div>
       </div>
@@ -475,45 +471,76 @@ function getScriptLogo(script: { script: string; logo: string | null }) {
   return script.logo ?? scriptLogo(script.script);
 }
 
-const mostWinningRole = computed(() => {
+function gameCount(count: number) {
+  return `${count} ${count === 1 ? "game" : "games"}`;
+}
+
+const roleWinLossSentence = computed(() => {
+  const won = mostWinningRole.value;
+  const lost = mostLosingRole.value;
+
+  if (won && lost) {
+    return `You won the most as the ${won.role.name} (${gameCount(won.win_count)}) and lost the most as the ${lost.role.name} (${gameCount(lost.loss_count)}).`;
+  }
+  if (won) {
+    return `You won the most as the ${won.role.name} (${gameCount(won.win_count)}).`;
+  }
+  if (lost) {
+    return `You lost the most as the ${lost.role.name} (${gameCount(lost.loss_count)}).`;
+  }
+  return null;
+});
+
+// Out of the games with a recorded result; null when there are none.
+const winRatePercent = computed(() => {
   if (!data.value) {
+    return null;
+  }
+
+  const decided = data.value.win_rate + data.value.loss_rate;
+  if (decided === 0) {
+    return null;
+  }
+
+  return Math.round((data.value.win_rate / decided) * 100);
+});
+
+const mostWinningRole = computed(() => {
+  if (!data.value || data.value.winning_roles.length === 0) {
     return null;
   }
 
   const winningRole = data.value.winning_roles.reduce((prev, current) =>
     prev.win_count > current.win_count ? prev : current
   );
+  const role = data.value.roles.find(
+    (role) => role.role?.id === winningRole.role_id
+  )?.role;
 
-  if (!winningRole) {
+  if (!role) {
     return null;
   }
 
-  return {
-    role: data.value.roles.find(
-      (role) => role.role?.id === winningRole.role_id
-    )!.role,
-    win_count: winningRole.win_count,
-  };
+  return { role, win_count: winningRole.win_count };
 });
 
 const mostLosingRole = computed(() => {
-  if (!data.value) {
+  if (!data.value || data.value.losing_roles.length === 0) {
     return null;
   }
 
   const losingRole = data.value.losing_roles.reduce((prev, current) =>
     prev.loss_count > current.loss_count ? prev : current
   );
+  const role = data.value.roles.find(
+    (role) => role.role?.id === losingRole.role_id
+  )?.role;
 
-  if (!losingRole) {
+  if (!role) {
     return null;
   }
 
-  return {
-    role: data.value.roles.find((role) => role.role?.id === losingRole.role_id)!
-      .role,
-    loss_count: losingRole.loss_count,
-  };
+  return { role, loss_count: losingRole.loss_count };
 });
 
 const wonMostInMonth = computed(() => {
@@ -539,6 +566,8 @@ const wonMostInMonth = computed(() => {
   return month;
 });
 
+const shareImage = data.value?.avatar || "/logo.png";
+
 useHead({
   title: `Year in Review ${data.value?.year} - ${data.value?.display_name}`,
   meta: [
@@ -556,7 +585,7 @@ useHead({
     },
     {
       property: "og:image",
-      content: `/api/year_in_review/${data.value?.username}/avatar` || "",
+      content: shareImage,
     },
     {
       property: "og:url",
@@ -580,7 +609,7 @@ useHead({
     },
     {
       property: "twitter:image",
-      content: `/api/year_in_review/${data.value?.username}/avatar` || "",
+      content: shareImage,
     },
   ],
 });

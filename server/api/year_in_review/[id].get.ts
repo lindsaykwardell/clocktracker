@@ -1,7 +1,6 @@
 import {
   Prisma,
   PrivacySetting,
-  RoleType,
 } from "~/server/generated/prisma/client";
 import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
 import { prisma } from "~/server/utils/prisma";
@@ -59,11 +58,13 @@ export default defineEventHandler(async (handler) => {
     AND g."date" < ${yearEnd}::timestamp
   `;
 
-  // Helper to detect storyteller games (same logic as JS version)
+  // Helper to detect storyteller games (same logic as JS version).
+  // storyteller and co_storytellers can be NULL; without COALESCE the whole
+  // check becomes NULL and the game drops out of both "NOT" and "is" filters.
   const isStorytellerExpr = Prisma.sql`(
-    g."is_storyteller" = true
-    OR g."storyteller" = ${atUsername}
-    OR ${atUsername} = ANY(g."co_storytellers")
+    COALESCE(g."is_storyteller", false)
+    OR COALESCE(g."storyteller" = ${atUsername}, false)
+    OR COALESCE(${atUsername} = ANY(g."co_storytellers"), false)
   )`;
 
   // 1. Games played/storytold counts
@@ -135,62 +136,7 @@ export default defineEventHandler(async (handler) => {
     count: Number(row.count),
   }));
 
-  // 3. Related role frequency
-  const relatedRoleRows = await prisma.$queryRaw<
-    {
-      related_role_id: string;
-      count: bigint;
-      r_id: string;
-      r_name: string;
-      r_initial_alignment: string;
-      r_ability: string;
-      r_token_url: string;
-      r_type: string;
-      r_custom_role: boolean;
-    }[]
-  >(Prisma.sql`
-    WITH last_char AS (
-      SELECT DISTINCT ON (c."game_id")
-        c."related_role_id"
-      FROM "Character" c
-      JOIN "Game" g ON g."id" = c."game_id"
-      WHERE ${baseWhere}
-        AND NOT ${isStorytellerExpr}
-        AND c."name" != ''
-      ORDER BY c."game_id", c."id" DESC
-    )
-    SELECT
-      lc.related_role_id,
-      COUNT(*)::bigint AS count,
-      r."id" AS r_id,
-      r."name" AS r_name,
-      r."initial_alignment" AS r_initial_alignment,
-      r."ability" AS r_ability,
-      r."token_url" AS r_token_url,
-      r."type" AS r_type,
-      r."custom_role" AS r_custom_role
-    FROM last_char lc
-    JOIN "Role" r ON r."id" = lc.related_role_id
-    WHERE lc.related_role_id IS NOT NULL
-    GROUP BY lc.related_role_id, r."id", r."name", r."initial_alignment", r."ability", r."token_url", r."type", r."custom_role"
-    ORDER BY count DESC
-  `);
-
-  const related_roles = relatedRoleRows.map((row) => ({
-    role: {
-      id: row.r_id,
-      name: row.r_name,
-      initial_alignment: row.r_initial_alignment,
-      ability: row.r_ability,
-      token_url: row.r_token_url,
-      type: row.r_type,
-      custom_role: row.r_custom_role,
-      alternate_token_urls: [] as string[],
-    },
-    count: Number(row.count),
-  }));
-
-  // 4. Win rates (overall, good, evil)
+  // 3. Win rates (overall, good, evil)
   const winRateRows = await prisma.$queryRaw<
     {
       win_rate: bigint;
@@ -234,43 +180,7 @@ export default defineEventHandler(async (handler) => {
   const win_rate_evil = Number(winRateRows[0]?.win_rate_evil ?? 0);
   const loss_rate = Number(winRateRows[0]?.loss_rate ?? 0);
 
-  // 5. Role type distribution
-  const roleTypeRows = await prisma.$queryRaw<
-    { role_type: string; count: bigint }[]
-  >(Prisma.sql`
-    WITH last_char AS (
-      SELECT DISTINCT ON (c."game_id")
-        c."role_id"
-      FROM "Character" c
-      JOIN "Game" g ON g."id" = c."game_id"
-      WHERE ${baseWhere}
-        AND NOT ${isStorytellerExpr}
-        AND c."name" != ''
-      ORDER BY c."game_id", c."id" DESC
-    )
-    SELECT
-      r."type" AS role_type,
-      COUNT(*)::bigint AS count
-    FROM last_char lc
-    JOIN "Role" r ON r."id" = lc.role_id
-    WHERE lc.role_id IS NOT NULL
-    GROUP BY r."type"
-  `);
-
-  const role_types = {
-    [RoleType.TOWNSFOLK]: 0,
-    [RoleType.OUTSIDER]: 0,
-    [RoleType.MINION]: 0,
-    [RoleType.DEMON]: 0,
-    [RoleType.TRAVELER]: 0,
-  };
-  for (const row of roleTypeRows) {
-    if (row.role_type in role_types) {
-      role_types[row.role_type as keyof typeof role_types] = Number(row.count);
-    }
-  }
-
-  // 6. Winning and losing roles
+  // 4. Winning and losing roles
   const winLoseRoleRows = await prisma.$queryRaw<
     { role_id: string; win_count: bigint; loss_count: bigint }[]
   >(Prisma.sql`
@@ -310,10 +220,10 @@ export default defineEventHandler(async (handler) => {
     .filter((r) => Number(r.loss_count) > 0)
     .map((r) => ({ role_id: r.role_id, loss_count: Number(r.loss_count) }));
 
-  // 7. Games by month (with win/loss/alignment breakdown)
+  // 5. Games by month (with win/loss/alignment breakdown)
   const monthlyRows = await prisma.$queryRaw<
     {
-      month_name: string;
+      month: number;
       total: bigint;
       wins: bigint;
       losses: bigint;
@@ -333,7 +243,7 @@ export default defineEventHandler(async (handler) => {
       ORDER BY c."game_id", c."id" DESC
     )
     SELECT
-      TO_CHAR(g."date", 'Month') AS month_name,
+      EXTRACT(MONTH FROM g."date")::int AS month,
       COUNT(*)::bigint AS total,
       COUNT(*) FILTER (WHERE
         (lc.alignment = 'GOOD' AND g."win_v2" = 'GOOD_WINS')
@@ -348,31 +258,23 @@ export default defineEventHandler(async (handler) => {
     FROM "Game" g
     LEFT JOIN last_char lc ON lc.game_id = g."id"
     WHERE ${baseWhere}
-      AND g."date" >= (CURRENT_DATE - INTERVAL '12 months')
-    GROUP BY TO_CHAR(g."date", 'Month')
+    GROUP BY EXTRACT(MONTH FROM g."date")
   `);
 
   const monthNames = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
   ];
-  const now = new Date();
-  const months: string[] = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(monthNames[d.getMonth()]);
-  }
-
   const games_by_month: Record<
     string,
     { total: number; win: number; loss: number; good: number; evil: number }
   > = {};
-  for (const m of months) {
+  for (const m of monthNames) {
     games_by_month[m] = { total: 0, win: 0, loss: 0, good: 0, evil: 0 };
   }
   for (const row of monthlyRows) {
-    const name = row.month_name.trim();
-    if (name in games_by_month) {
+    const name = monthNames[Number(row.month) - 1];
+    if (name) {
       games_by_month[name] = {
         total: Number(row.total),
         win: Number(row.wins),
@@ -383,7 +285,7 @@ export default defineEventHandler(async (handler) => {
     }
   }
 
-  // 8. Most common scripts (top 5)
+  // 6. Most common scripts (top 5)
   const scriptRows = await prisma.$queryRaw<
     { script: string; logo: string | null; count: bigint }[]
   >(Prisma.sql`
@@ -407,7 +309,7 @@ export default defineEventHandler(async (handler) => {
     count: Number(r.count),
   }));
 
-  // 9. Most common storytold scripts (top 5)
+  // 7. Most common storytold scripts (top 5)
   const stScriptRows = await prisma.$queryRaw<
     { script: string; logo: string | null; count: bigint }[]
   >(Prisma.sql`
@@ -432,30 +334,7 @@ export default defineEventHandler(async (handler) => {
     count: Number(r.count),
   }));
 
-  // 10. Most common communities
-  const communityRows = await prisma.$queryRaw<
-    { slug: string; icon: string; name: string; count: bigint }[]
-  >(Prisma.sql`
-    SELECT
-      c."slug",
-      c."icon",
-      c."name",
-      COUNT(*)::bigint AS count
-    FROM "Game" g
-    JOIN "Community" c ON c."id" = g."community_id"
-    WHERE ${baseWhere}
-    GROUP BY c."slug", c."icon", c."name"
-    ORDER BY count DESC
-  `);
-
-  const most_common_comunities = communityRows.map((r) => ({
-    slug: r.slug,
-    icon: r.icon,
-    name: r.name,
-    count: Number(r.count),
-  }));
-
-  // 11. Most common players (from last grimoire page tokens)
+  // 8. Most common players (from last grimoire page tokens)
   const playerRows = await prisma.$queryRaw<
     {
       display_name: string;
@@ -501,23 +380,19 @@ export default defineEventHandler(async (handler) => {
     count: Number(r.count),
   }));
 
-  // 12. Largest character change - games with >1 Character (scoped Prisma query)
+  // 9. Largest character change - games with >1 Character (scoped Prisma query)
   const characterChangeGames = await prisma.game.findMany({
     where: {
       deleted: false,
       user_id: userId,
       date: { gte: yearStart, lt: yearEnd },
       is_storyteller: false,
-      NOT: {
-        storyteller: `@${username}`,
-      },
-      player_characters: {
-        // At least 2 characters with non-empty names
-      },
     },
     select: {
       id: true,
       script: true,
+      storyteller: true,
+      co_storytellers: true,
       associated_script: {
         select: { logo: true },
       },
@@ -531,9 +406,13 @@ export default defineEventHandler(async (handler) => {
     },
   });
 
-  // Filter to only games with >1 character
+  // Filter to games this user played (not storytold) with >1 character.
+  // Done here rather than with Prisma's NOT, which also drops NULL storytellers.
   const multiCharGames = characterChangeGames.filter(
-    (g) => g.player_characters.length > 1
+    (g) =>
+      g.storyteller !== atUsername &&
+      !(g.co_storytellers ?? []).includes(atUsername) &&
+      g.player_characters.length > 1
   );
 
   let largest_character_change: {
@@ -614,13 +493,11 @@ export default defineEventHandler(async (handler) => {
     games_storytold,
     average_games_storytold,
     roles,
-    related_roles,
     largest_character_change,
     win_rate,
     win_rate_good,
     win_rate_evil,
     loss_rate,
-    role_types,
     winning_roles,
     losing_roles,
     games_by_month,
