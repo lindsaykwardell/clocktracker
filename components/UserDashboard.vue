@@ -337,9 +337,14 @@ const games = useGames();
 const featureFlags = useFeatureFlags();
 const isCapacitor = useRuntimeConfig().public.isCapacitorBuild;
 const { selectionChanged } = useHaptics();
-const { data: initialPage } = await useFetch("/api/dashboard/recent");
-const roleOfTheDay = await useFetch("/api/role_of_the_day");
-const scriptsOfTheWeek = await useFetch("/api/scripts_of_the_week");
+// Started together, so the page waits for the slowest one, not all of them in turn.
+const [{ data: initialPage }, roleOfTheDay, scriptsOfTheWeek, { data: events }] =
+  await Promise.all([
+    useFetch("/api/dashboard/recent"),
+    useFetch("/api/role_of_the_day"),
+    useFetch("/api/scripts_of_the_week"),
+    useFetch<Event[]>("/api/events"),
+  ]);
 
 // Pagination state
 const allUpdates = ref(initialPage.value?.updates ?? []);
@@ -390,7 +395,6 @@ onMounted(() => {
   onUnmounted(() => observer?.disconnect());
 });
 
-const { data: events } = await useFetch<Event[]>("/api/events");
 const selectedDay = ref<dayjs.Dayjs | null>(dayjs());
 const selectedTab = ref<"updates" | "events">("updates");
 
