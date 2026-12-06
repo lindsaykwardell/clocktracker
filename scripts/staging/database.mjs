@@ -1,3 +1,14 @@
+// The pinned flyctl prints ID/Name, Alias, Status, End time and Begin WAL.
+export function latestCompletedBackup(listing) {
+  const ids = [];
+  for (const row of listing.split("\n")) {
+    const [, id, , status] = row.split("|").map(cell => cell.trim());
+    if (status === "DONE" && /^\d{8}T\d{6}$/.test(id)) ids.push(id);
+  }
+  if (!ids.length) throw new Error("No completed database backup found; staging launch stopped");
+  return ids.sort().at(-1);
+}
+
 // Fly's pinned backup restore can swallow launcher errors. Check the Machines
 // API instead of treating a successful CLI exit as a ready database.
 export async function waitForDatabase(listMachines, {
