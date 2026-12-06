@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { waitForDatabase, flyFailureReason } from './database.mjs';
+import { waitForDatabase, flyFailureReason, latestCompletedBackup } from './database.mjs';
+
+test('latest requires a completed backup with a valid Barman ID', () => {
+  assert.throws(() => latestCompletedBackup('| 20261205T211812 | | FAILED |\n| latest | | DONE |'), /No completed database backup/);
+});
 
 const machine = (state, status, output) => [{state,checks:[{name:'role',status,output}]}];
 test('restore readiness waits for a started primary with a passing role check', async () => {

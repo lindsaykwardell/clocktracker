@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { lifetime, validateId, names, extendedExpiry, validateAuth } from "./policy.mjs";
-import { waitForDatabase, flyFailureReason } from "./database.mjs";
+import { waitForDatabase, flyFailureReason, latestCompletedBackup } from "./database.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const required = name => {
@@ -254,10 +254,12 @@ async function up() {
     if (!stable || !await flyAPI(`/apps/${n.app}`, "GET", undefined, true)) {
       await flyAPI("/apps", "POST", { app_name: n.app, org_slug: required("FLY_ORG") });
     }
-    await summary("Restoring the selected backup into the staging database.");
-    // Fly treats target names literally; omitting the selector chooses its latest backup.
-    const restoreArgs = ["postgres", "backup", "restore", n.db, "-a", sourceDb];
-    if (backup !== "latest") restoreArgs.push("--restore-target-name", backup);
+    // A named restore stops at the snapshot. An untargeted restore also replays later WAL.
+    const backupId = backup === "latest"
+      ? latestCompletedBackup(await fly(["postgres", "backup", "list", "-a", sourceDb]))
+      : backup;
+    await summary(`Restoring database backup ${backupId} to its named restore point.`);
+    const restoreArgs = ["postgres", "backup", "restore", n.db, "-a", sourceDb, "--restore-target-name", backupId];
     const restoreDeadline = Date.now() + 45 * 60_000;
     await fly(restoreArgs, { timeout: 45 * 60_000 });
     await summary("Waiting for the restored database to report a ready primary.");

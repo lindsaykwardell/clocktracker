@@ -62,7 +62,14 @@ globalThis.fetch = async (url, options={}) => {
 const fs=require('node:fs');
 const file=${JSON.stringify(store)}, s=JSON.parse(fs.readFileSync(file)), args=process.argv.slice(2);
 s.calls.push(['fly',...args]);
-if(args[0]==='postgres' && args[1]==='backup') s.apps[args[3]]={machines:[{id:'db-machine',state:'started',checks:[{name:'role',status:'passing',output:'primary'}]}],volumes:[{id:'db-volume'}]};
+if(args[0]==='postgres' && args[1]==='backup' && args[2]==='list') {
+  fs.writeFileSync(file,JSON.stringify(s));
+  console.log('| 20261205T211812 | | DONE |');
+  console.log('| 20261206T050000 | | FAILED |');
+  console.log('| 20261203T180000 | | DONE |');
+  process.exit(0);
+}
+if(args[0]==='postgres' && args[1]==='backup' && args[2]==='restore') s.apps[args[3]]={machines:[{id:'db-machine',state:'started',checks:[{name:'role',status:'passing',output:'primary'}]}],volumes:[{id:'db-volume'}]};
 if(s.fail==='restore-empty' && args[0]==='postgres' && args[1]==='backup') s.apps[args[3]].machines=[];
 if(args[0]==='deploy') {
   if(s.fail==='deploy') {fs.writeFileSync(file,JSON.stringify(s));process.exit(1);}
@@ -159,7 +166,7 @@ test("fixed URL runs expire, retain only the app reservation, and restore again 
     assert.equal(invoke("cleanup",env).status,0);
     assert.equal(invoke("up",env).status,0);
     state=await read();
-    assert.equal(state.calls.filter(c=>c[0]==="fly" && c[1]==="postgres" && c[2]==="backup").length,2);
+    assert.equal(state.calls.filter(c=>c[0]==="fly" && c[1]==="postgres" && c[2]==="backup" && c[3]==="restore").length,2);
     assert.equal(state.calls.filter(c=>c[1]?.includes("/dns_records") || (c[0]==="fly" && c[1]==="certs")).length,0);
     assert.equal(state.calls.filter(c=>c[0]==="DELETE" && c[1]==="/v1/apps/clocktracker-staging").length,0);
     assert.ok(state.calls.some(c=>c[0]==="fly" && c[1]==="secrets" && c[2]==="unset" && c.includes("DATABASE_URL") && c.includes("--stage")));
@@ -242,15 +249,14 @@ test("connection failures report a safe category and clean up the restored datab
 });
 
 
-test("latest uses Fly's default restore target while explicit backup IDs are forwarded", async () => {
+test("latest selects the newest completed backup and both launch modes stop at the named restore point", async () => {
   await fixture(async ({invoke,read}) => {
     assert.equal(invoke("up",{STAGING_MODE:"stable",STAGING_BACKUP:"latest"}).status,0);
     assert.equal(invoke("destroy",{STAGING_MODE:"stable"}).status,0);
     assert.equal(invoke("up",{STAGING_MODE:"stable",STAGING_BACKUP:"20261103T175530"}).status,0);
-    const restores=(await read()).calls.filter(c=>c[0]==="fly" && c[1]==="postgres" && c[2]==="backup");
+    const restores=(await read()).calls.filter(c=>c[0]==="fly" && c[1]==="postgres" && c[2]==="backup" && c[3]==="restore");
     assert.equal(restores.length,2);
-    assert.equal(restores[0].includes("--restore-target-name"),false);
-    assert.equal(restores[0].includes("latest"),false);
+    assert.deepEqual(restores[0].slice(-2),["--restore-target-name","20261205T211812"]);
     assert.deepEqual(restores[1].slice(-2),["--restore-target-name","20261103T175530"]);
   });
 });
