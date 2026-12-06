@@ -365,3 +365,81 @@ test("a swapped Scarlet Woman with \"Is The Demon\" is the cause of her characte
   assert.deepEqual(monstaFill, ["noor:null:null"]);
   assert.deepEqual(monstaEditor, ["noor:null:null"]);
 });
+
+test("a blank token set to good or evil that becomes a character is a change; one without a side is filled in late", () => {
+  const changed = { reminder: "Changed", token_url: "/img/role/kazali.webp" };
+  const kazali = () => ({
+    ...token("kai", 0, "kazali"),
+    alignment: "EVIL" as const,
+    role: { name: "kazali", type: "DEMON", initial_alignment: "EVIL" as const },
+  });
+  const blank = (participantId: string, order: number, alignment: "GOOD" | "EVIL" | "NEUTRAL") => ({
+    ...token(participantId, order, ""),
+    role_id: null,
+    alignment,
+    role: null,
+  });
+  const minion = (participantId: string, order: number, reminders: Reminder[] = []) => ({
+    ...token(participantId, order, "poisoner", { reminders }),
+    alignment: "EVIL" as const,
+    role: { name: "poisoner", type: "MINION", initial_alignment: "EVIL" as const },
+  });
+  const run = (grimoire: { id: number; tokens: any[] }[]) => {
+    const describe = (events: any[]) =>
+      events
+        .filter((event) => ["ROLE_CHANGE", "ALIGNMENT_CHANGE"].includes(event.event_type))
+        .map(
+          (event) =>
+            `${event.grimoire_page}:${event.event_type}:${event.participant_id}:${event.old_role_id}>${event.new_role_id}:${event.old_alignment}>${event.new_alignment}:${event.by_role_id}`
+        )
+        .sort();
+    const engine = createGrimoireEventEngine({
+      getGrimoire: () => grimoire as any,
+      resolveRoleById: () => null,
+    });
+    return [
+      describe(generateEventsForMissingGames(grimoire as any).events),
+      describe([...engine.buildExpectations().values()]),
+    ];
+  };
+
+  // A good player whose character nobody remembers is made a Minion by the Kazali.
+  for (const result of run([
+    page(1, [kazali(), blank("tom", 1, "GOOD"), blank("una", 2, "NEUTRAL")] as any),
+    page(2, [kazali(), minion("tom", 1, [changed]), token("una", 2, "chef")] as any),
+  ])) {
+    assert.deepEqual(result, [
+      "1:ALIGNMENT_CHANGE:tom:null>poisoner:GOOD>EVIL:kazali",
+      "1:ROLE_CHANGE:tom:null>poisoner:GOOD>EVIL:kazali",
+    ]);
+  }
+
+  // Only the side is known on both pages: an alignment change, no character change.
+  for (const result of run([
+    page(1, [kazali(), blank("tom", 1, "GOOD")] as any),
+    page(2, [kazali(), blank("tom", 1, "EVIL")] as any),
+  ])) {
+    assert.deepEqual(result, ["1:ALIGNMENT_CHANGE:tom:null>null:GOOD>EVIL:null"]);
+  }
+
+  // Same side, then a character on that side: only the character change.
+  for (const result of run([
+    page(1, [kazali(), blank("tom", 1, "GOOD")] as any),
+    page(2, [kazali(), token("tom", 1, "chef")] as any),
+  ])) {
+    assert.deepEqual(result, ["1:ROLE_CHANGE:tom:null>chef:GOOD>GOOD:null"]);
+  }
+
+  // A Traveller joining on a seat set to a side isn't a change.
+  const beggar = {
+    ...token("tia", 1, "beggar"),
+    alignment: "EVIL" as const,
+    role: { name: "beggar", type: "TRAVELER", initial_alignment: "NEUTRAL" as const },
+  };
+  for (const result of run([
+    page(1, [kazali(), blank("tia", 1, "GOOD")] as any),
+    page(2, [kazali(), beggar] as any),
+  ])) {
+    assert.deepEqual(result, []);
+  }
+});
