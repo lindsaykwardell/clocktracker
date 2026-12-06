@@ -4,11 +4,15 @@
         id="overlay"
         class="w-screen h-screen fixed top-0 left-0 z-30 transition duration-300"
         :class="{
-            'bg-black/25': !showMenu,
-            'bg-transparent pointer-events-none': showMenu,
+            'bg-black/25': mobileMenuOpen,
+            'bg-transparent pointer-events-none': !mobileMenuOpen,
         }"
     ></div>
-    <nav id="sidebar" :class="showMenu ? 'closed' : 'open'" @click="handleNavClick">
+    <nav
+        id="sidebar"
+        :class="{ closed: desktopCollapsed, 'mobile-open': mobileMenuOpen }"
+        @click="handleNavClick"
+    >
         <ul>
             <li>
                 <div class="logo">
@@ -210,7 +214,8 @@ const ADMIN_PAGE_PERMISSIONS = [
   "MANAGE_FEATURE_FLAGS", "VIEW_REPORTS", "VIEW_MOD_LOG",
 ];
 
-const { showMenu, toggleSidebar, closeSidebar, isMobile } = useSidebarState();
+const { desktopCollapsed, mobileMenuOpen, toggleSidebar, closeSidebar, isMobile } =
+  useSidebarState();
 const me = useMe();
 const friends = useFriends();
 const featureFlags = useFeatureFlags();
@@ -295,7 +300,11 @@ const handleNavClick = (event: MouseEvent) => {
         scrollbar-color: theme(colors.stone.800) transparent;
     }
 
-    &.closed {
+}
+
+/* Collapsed on desktop (the sidebar_closed cookie). Phones ignore it. */
+@media (min-width: 801px) {
+    #sidebar.closed {
         padding: 0.5rem 5px;
         inline-size: 60px;
 
@@ -343,7 +352,8 @@ const handleNavClick = (event: MouseEvent) => {
         inset-block: 0;
         z-index: 9999;
 
-        &.closed {
+        /* On phones the menu is closed unless opened with the menu button. */
+        &:not(.mobile-open) {
             inline-size: 0;
             min-inline-size: 0;
             padding: 0;
@@ -355,8 +365,8 @@ const handleNavClick = (event: MouseEvent) => {
     }
 
     /* Prevent scroll when open */
-    html:has(#sidebar.open),
-    body:has(#sidebar.open) {
+    html:has(#sidebar.mobile-open),
+    body:has(#sidebar.mobile-open) {
         height: 100dvh !important;
         overflow: hidden !important;
     }
