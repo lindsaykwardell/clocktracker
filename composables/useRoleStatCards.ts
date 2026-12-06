@@ -323,6 +323,19 @@ export function buildRoleStatCardPreview(
     definition.scope ?? "as_role"
   );
 
+  return previewFromScopedGames(definition, scopedGames, isMe, role, username);
+}
+
+export type RoleStatCardPreview = ReturnType<typeof previewFromScopedGames>;
+
+/** A card's preview from games already scoped to the card (see getScopedGamesForRole). */
+function previewFromScopedGames(
+  definition: RoleStatCardDefinition,
+  scopedGames: GameRecord[],
+  isMe: boolean,
+  role?: RoleStatCardRecord["role"] | null,
+  username?: string
+) {
   const count = definition.getCount({
     games: scopedGames,
     roleId: role?.id ?? null,
@@ -388,6 +401,85 @@ export function buildRoleStatCardPreview(
         }) ?? null,
     },
   };
+}
+
+export type RoleStatCardUnlock = {
+  card: RoleStatCardPreview;
+  /** The game that unlocked it. */
+  game: GameRecord;
+};
+
+const gamesByDateCache = new WeakMap<GameRecord[], GameRecord[]>();
+
+/** Oldest first, by the date the game was played (then by when it was logged). */
+function gamesByDate(games: GameRecord[]) {
+  let sorted = gamesByDateCache.get(games);
+  if (!sorted) {
+    const time = (value: Date | string | null | undefined) =>
+      value ? new Date(value).getTime() : 0;
+    sorted = games.toSorted(
+      (a, b) => time(a.date) - time(b.date) || time(a.created_at) - time(b.created_at)
+    );
+    gamesByDateCache.set(games, sorted);
+  }
+  return sorted;
+}
+
+/**
+ * Every card this player has unlocked (a count above 0), with the game that
+ * unlocked it: the earliest game, by game date, from which the count is above
+ * 0. Each card is read as it was after that game.
+ */
+export function findRoleStatCardUnlocks(
+  games: GameRecord[],
+  username: string,
+  roles: NonNullable<RoleStatCardRecord["role"]>[]
+): RoleStatCardUnlock[] {
+  const cards = [
+    ...roles.flatMap((role) =>
+      getRoleCardDefinitions(role.id).map((definition) => ({ definition, role }))
+    ),
+    ...getGeneralCardDefinitions().map((definition) => ({ definition, role: null })),
+  ];
+
+  const unlocks: RoleStatCardUnlock[] = [];
+  for (const { definition, role } of cards) {
+    const scopedGames = getScopedGamesForRole(
+      games,
+      username,
+      role?.id ?? null,
+      definition.category,
+      definition.scope ?? "as_role"
+    );
+    if (!scopedGames.length) continue;
+
+    const countOf = (subset: GameRecord[]) =>
+      definition.getCount({
+        games: subset,
+        roleId: role?.id ?? null,
+        roleName: role?.name ?? null,
+        isMe: true,
+        username,
+      });
+    if (countOf(scopedGames) <= 0) continue;
+
+    // Counts only grow as games are added, so the first game is found by
+    // halving: the fewest oldest games whose count is above 0.
+    const ordered = gamesByDate(scopedGames);
+    let low = 1;
+    let high = ordered.length;
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (countOf(ordered.slice(0, middle)) > 0) high = middle;
+      else low = middle + 1;
+    }
+
+    unlocks.push({
+      card: previewFromScopedGames(definition, ordered.slice(0, low), true, role, username),
+      game: ordered[low - 1],
+    });
+  }
+  return unlocks;
 }
 
 export function buildGlobalRoleStatCardPreview(

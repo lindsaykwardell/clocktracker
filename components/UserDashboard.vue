@@ -69,7 +69,7 @@
             <h2 class="text-3xl font-sorts">Activity Feed</h2>
             <ClientOnly>
               <ul class="mt-4 flex flex-col gap-3 lg:gap-6">
-                <li v-for="update in allUpdates" class="max-w-[800px] w-full mx-auto">
+                <li v-for="update in feedItems" class="max-w-[800px] w-full mx-auto">
                   <div class="flex flex-col gap-2">
                     <template v-if="update.kind === 'new_event'">
                       <div class="flex gap-2 items-center">
@@ -208,6 +208,29 @@
                         />
                       </div>
                     </template>
+                    <template v-else-if="update.kind === 'card_unlock'">
+                      <div class="flex gap-2 items-center">
+                        <Avatar :value="me.data.avatar" size="xs" aria-hidden="true" />
+                        <span class="text-sm text-stone-500 dark:text-stone-400">
+                          New statistic card unlocked in
+                          <nuxt-link
+                            :to="`/game/${update.unlock.game.id}`"
+                            class="font-semibold hover:underline"
+                          >
+                            your game on {{ formatGameDate(update.unlock.game.date) }}
+                          </nuxt-link>
+                        </span>
+                      </div>
+                      <ul>
+                        <RoleStatCard
+                          :card="update.unlock.card"
+                          :games="[]"
+                          is-me
+                          :username="me.data.username"
+                          variant="horizontal"
+                        />
+                      </ul>
+                    </template>
                     <template v-else-if="update.kind === 'forum_post' && featureFlags.isEnabled('forum')">
                       <div class="flex gap-2 items-center">
                         <Avatar
@@ -327,6 +350,10 @@ import dayjs from "dayjs";
 import type { Event } from "~/composables/useCommunities";
 import type { GameRecord } from "~/composables/useGames";
 import { Status } from "~/composables/useFetchStatus.js";
+import {
+  findRoleStatCardUnlocks,
+  type RoleStatCardUnlock,
+} from "~/composables/useRoleStatCards";
 
 definePageMeta({
   middleware: "auth",
@@ -421,6 +448,42 @@ const userGames = computed(() => {
   if (me.value.status !== Status.SUCCESS) return { status: Status.IDLE as const };
   return games.getByPlayer(me.value.data.username);
 });
+
+// The stat cards you've unlocked, each at the game that unlocked it. Worked
+// out from your games in the browser, after the feed has shown.
+const roles = useRoles();
+const statCardUnlocks = shallowRef<RoleStatCardUnlock[]>([]);
+
+type FeedItem =
+  | (typeof allUpdates.value)[number]
+  | { kind: "card_unlock"; date: string; unlock: RoleStatCardUnlock };
+
+// The feed with the unlocks mixed in by game date. Only unlocks within the
+// time the loaded pages cover: older ones come in as more pages load.
+const feedItems = computed<FeedItem[]>(() => {
+  const time = (date: string | Date) => new Date(date).getTime();
+  const oldestLoaded = nextCursor.value ? time(nextCursor.value) : -Infinity;
+  const unlocks = statCardUnlocks.value
+    .filter((unlock) => time(unlock.game.date) >= oldestLoaded)
+    .map((unlock) => ({
+      kind: "card_unlock" as const,
+      date: new Date(unlock.game.date).toISOString(),
+      unlock,
+    }));
+  return [...allUpdates.value, ...unlocks].toSorted(
+    (a, b) => time(b.date) - time(a.date)
+  );
+});
+
+// Game dates are stored as UTC midnight, as the game list shows them.
+const gameDateFormatter = new Intl.DateTimeFormat(
+  typeof navigator !== "undefined" ? navigator.language : "en-US",
+  { timeZone: "UTC" }
+);
+
+function formatGameDate(date: Date | string) {
+  return gameDateFormatter.format(new Date(date));
+}
 
 // Calendar-related functions
 
@@ -518,6 +581,26 @@ onMounted(async () => {
   if (me.value.status === Status.SUCCESS) {
     games.fetchPlayerGames(me.value.data.username);
   }
+  roles.fetchRoles();
+
+  watch(
+    () => [userGames.value, roles.roles.size] as const,
+    ([gamesState, roleCount], _, onCleanup) => {
+      if (gamesState.status !== Status.SUCCESS || roleCount === 0) return;
+      if (me.value.status !== Status.SUCCESS) return;
+      const username = me.value.data.username;
+      // After the feed has rendered, so the page doesn't wait for it.
+      const handle = setTimeout(() => {
+        statCardUnlocks.value = findRoleStatCardUnlocks(
+          gamesState.data,
+          username,
+          roles.getAllRoles()
+        );
+      });
+      onCleanup(() => clearTimeout(handle));
+    },
+    { immediate: true }
+  );
 });
 </script>
 
