@@ -49,6 +49,8 @@ export default defineEventHandler(async (handler) => {
   const yearEnd = new Date(year + 1, 0, 1);
   const username = yearInReview.user.username;
   const atUsername = `@${username}`;
+  // Others can open a review by its link; some details are only for its player.
+  const isOwner = me?.id === userId;
 
   // Common WHERE clause for this user's games in this year
   const baseWhere = Prisma.sql`
@@ -285,52 +287,124 @@ export default defineEventHandler(async (handler) => {
     }
   }
 
-  // 6. Most common scripts (top 5)
+  // 6. Scripts, with games played and storytold for each
   const scriptRows = await prisma.$queryRaw<
-    { script: string; logo: string | null; count: bigint }[]
+    { script: string; logo: string | null; played: bigint; storytold: bigint }[]
   >(Prisma.sql`
     SELECT
       g."script",
-      s."logo",
-      COUNT(*)::bigint AS count
+      MAX(s."logo") AS logo,
+      COUNT(*) FILTER (WHERE NOT ${isStorytellerExpr})::bigint AS played,
+      COUNT(*) FILTER (WHERE ${isStorytellerExpr})::bigint AS storytold
     FROM "Game" g
     LEFT JOIN "Script" s ON s."id" = g."script_id"
     WHERE ${baseWhere}
       AND g."script" IS NOT NULL
       AND g."script" != ''
-    GROUP BY g."script", s."logo"
-    ORDER BY count DESC
-    LIMIT 5
+    GROUP BY g."script"
+    ORDER BY COUNT(*) DESC, g."script"
   `);
 
-  const most_common_scripts = scriptRows.map((r) => ({
+  const scripts = scriptRows.map((r) => ({
     script: r.script,
     logo: r.logo,
-    count: Number(r.count),
+    played: Number(r.played),
+    storytold: Number(r.storytold),
+    total: Number(r.played) + Number(r.storytold),
   }));
 
-  // 7. Most common storytold scripts (top 5)
-  const stScriptRows = await prisma.$queryRaw<
-    { script: string; logo: string | null; count: bigint }[]
-  >(Prisma.sql`
+  // 7. As storyteller: the characters most often in play (on the last
+  // grimoire page) and the characters most often given as Demon bluffs.
+  type RoleCountRow = {
+    count: bigint;
+    r_id: string;
+    r_name: string;
+    r_initial_alignment: string;
+    r_token_url: string;
+    r_type: string;
+    r_custom_role: boolean;
+  };
+  const toRoleCount = (row: RoleCountRow) => ({
+    role: {
+      id: row.r_id,
+      name: row.r_name,
+      initial_alignment: row.r_initial_alignment,
+      token_url: row.r_token_url,
+      type: row.r_type,
+      custom_role: row.r_custom_role,
+    },
+    count: Number(row.count),
+  });
+
+  const stInPlayRows = await prisma.$queryRaw<RoleCountRow[]>(Prisma.sql`
+    WITH last_page AS (
+      SELECT gg."A" AS game_id, MAX(gg."B") AS grimoire_id
+      FROM "_GameToGrimoire" gg
+      JOIN "Game" g ON g."id" = gg."A"
+      WHERE ${baseWhere}
+        AND ${isStorytellerExpr}
+      GROUP BY gg."A"
+    )
     SELECT
-      g."script",
-      s."logo",
-      COUNT(*)::bigint AS count
-    FROM "Game" g
-    LEFT JOIN "Script" s ON s."id" = g."script_id"
-    WHERE ${baseWhere}
-      AND ${isStorytellerExpr}
-      AND g."script" IS NOT NULL
-      AND g."script" != ''
-    GROUP BY g."script", s."logo"
-    ORDER BY count DESC
-    LIMIT 5
+      COUNT(DISTINCT lp.game_id)::bigint AS count,
+      r."id" AS r_id,
+      r."name" AS r_name,
+      r."initial_alignment" AS r_initial_alignment,
+      r."token_url" AS r_token_url,
+      r."type" AS r_type,
+      r."custom_role" AS r_custom_role
+    FROM last_page lp
+    JOIN "Token" t ON t."grimoire_id" = lp.grimoire_id
+    JOIN "Role" r ON r."id" = t."role_id"
+    WHERE r."type" IN ('TOWNSFOLK', 'OUTSIDER', 'MINION', 'DEMON')
+    GROUP BY r."id", r."name", r."initial_alignment", r."token_url", r."type", r."custom_role"
+    ORDER BY count DESC, r."name"
+    LIMIT 8
   `);
 
-  const most_common_storytold_scripts = stScriptRows.map((r) => ({
-    script: r.script,
-    logo: r.logo,
+  const stBluffRows = await prisma.$queryRaw<RoleCountRow[]>(Prisma.sql`
+    SELECT
+      COUNT(DISTINCT g."id")::bigint AS count,
+      r."id" AS r_id,
+      r."name" AS r_name,
+      r."initial_alignment" AS r_initial_alignment,
+      r."token_url" AS r_token_url,
+      r."type" AS r_type,
+      r."custom_role" AS r_custom_role
+    FROM "DemonBluff" db
+    JOIN "Game" g ON g."id" = db."game_id"
+    JOIN "Role" r ON r."id" = db."role_id"
+    WHERE ${baseWhere}
+      AND ${isStorytellerExpr}
+    GROUP BY r."id", r."name", r."initial_alignment", r."token_url", r."type", r."custom_role"
+    ORDER BY count DESC, r."name"
+    LIMIT 1
+  `);
+
+  const storyteller_roles_in_play = stInPlayRows.map(toRoleCount);
+  const storyteller_top_bluff = stBluffRows[0] ? toRoleCount(stBluffRows[0]) : null;
+
+  // 7b. Communities the games were played in
+  const communityRows = await prisma.$queryRaw<
+    { name: string; icon: string | null; slug: string | null; count: bigint }[]
+  >(Prisma.sql`
+    SELECT
+      COALESCE(c."name", g."community_name") AS name,
+      c."icon",
+      c."slug",
+      COUNT(*)::bigint AS count
+    FROM "Game" g
+    LEFT JOIN "Community" c ON c."id" = g."community_id" AND c."deleted" = false
+    WHERE ${baseWhere}
+      AND (c."id" IS NOT NULL OR g."community_name" != '')
+    GROUP BY c."id", COALESCE(c."name", g."community_name"), c."icon", c."slug"
+    ORDER BY count DESC
+  `);
+
+  const communities = communityRows.map((r) => ({
+    name: r.name,
+    icon: r.icon,
+    slug: r.slug,
     count: Number(r.count),
   }));
 
@@ -373,7 +447,9 @@ export default defineEventHandler(async (handler) => {
     ORDER BY count DESC
   `);
 
-  const most_common_players = playerRows.map((r) => ({
+  // The people someone played with are only shown to that player: names are
+  // what game privacy protects, and others can open a review by its link.
+  const most_common_players = (isOwner ? playerRows : []).map((r) => ({
     display_name: r.display_name,
     username: r.username,
     avatar: r.avatar,
@@ -390,6 +466,7 @@ export default defineEventHandler(async (handler) => {
     },
     select: {
       id: true,
+      date: true,
       script: true,
       storyteller: true,
       co_storytellers: true,
@@ -419,6 +496,7 @@ export default defineEventHandler(async (handler) => {
     characters: typeof multiCharGames[0]["player_characters"];
     script: string;
     logo: string | null;
+    date: Date | null;
   } | null = null;
 
   for (const game of multiCharGames) {
@@ -431,6 +509,9 @@ export default defineEventHandler(async (handler) => {
         characters: game.player_characters as any,
         script: game.script,
         logo: game.associated_script?.logo ?? null,
+        // When it was played says more about one game than the totals do:
+        // only for the player.
+        date: isOwner ? game.date : null,
       };
     }
   }
@@ -484,6 +565,7 @@ export default defineEventHandler(async (handler) => {
       : 0;
 
   return {
+    user_id: userId,
     username: yearInReview.user.username,
     display_name: yearInReview.user.display_name,
     avatar: yearInReview.user.avatar,
@@ -501,8 +583,10 @@ export default defineEventHandler(async (handler) => {
     winning_roles,
     losing_roles,
     games_by_month,
-    most_common_storytold_scripts,
-    most_common_scripts,
+    scripts,
+    storyteller_roles_in_play,
+    storyteller_top_bluff,
+    communities,
     most_common_players,
   };
 });
