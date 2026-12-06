@@ -8,9 +8,10 @@ export const useSidebarState = () => {
   const isMobile = useMediaQuery("(max-width: 800px)");
   const route = useRoute();
 
-  const showMenu = computed(() => {
-    return isMobile.value ? !mobileMenuOpen.value : desktopCollapsed.value;
-  });
+  // The server can't tell a phone from a desktop, and Vue doesn't correct
+  // a class the server drew differently. So the page carries both states
+  // (desktopCollapsed, mobileMenuOpen) and the sidebar's CSS picks one by
+  // screen width; nothing here may depend on isMobile while rendering.
 
   const closeSidebar = () => {
     if (isMobile.value) {
@@ -40,5 +41,5 @@ export const useSidebarState = () => {
     }
   });
 
-  return { showMenu, toggleSidebar, closeSidebar, isMobile };
+  return { desktopCollapsed, mobileMenuOpen, toggleSidebar, closeSidebar, isMobile };
 };

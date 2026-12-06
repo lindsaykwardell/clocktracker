@@ -4,7 +4,7 @@
       id="sidebar-toggle"
       @click="toggleSidebar"
       icon="menu-open"
-      :class="showMenu ? '' : 'rotate'"
+      :class="desktopCollapsed ? '' : 'rotate'"
       class="hidden md:inline-flex"
       iconSize="lg"
       display="icon-only"
@@ -81,7 +81,7 @@
     customSearchPlaceholder?: string;
   }>();
 
-  const { showMenu, toggleSidebar } = useSidebarState();
+  const { desktopCollapsed, toggleSidebar } = useSidebarState();
   const dark = ref<boolean | null>(null);
   const router = useRouter();
   const route = useRoute();
