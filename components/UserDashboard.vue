@@ -364,14 +364,14 @@ const games = useGames();
 const featureFlags = useFeatureFlags();
 const isCapacitor = useRuntimeConfig().public.isCapacitorBuild;
 const { selectionChanged } = useHaptics();
-// Started together, so the page waits for the slowest one, not all of them in turn.
-const [{ data: initialPage }, roleOfTheDay, scriptsOfTheWeek, { data: events }] =
-  await Promise.all([
-    useFetch("/api/dashboard/recent"),
-    useFetch("/api/role_of_the_day"),
-    useFetch("/api/scripts_of_the_week"),
-    useFetch<Event[]>("/api/events"),
-  ]);
+// Started together, so the page waits for the slowest one, not both in turn.
+const [{ data: initialPage }, { data: events }] = await Promise.all([
+  useFetch("/api/dashboard/recent"),
+  useFetch<Event[]>("/api/events"),
+]);
+// Optional cards: they load in the browser and don't hold up the page.
+const roleOfTheDay = useFetch("/api/role_of_the_day", { server: false, lazy: true });
+const scriptsOfTheWeek = useFetch("/api/scripts_of_the_week", { server: false, lazy: true });
 
 // Pagination state
 const allUpdates = ref(initialPage.value?.updates ?? []);
