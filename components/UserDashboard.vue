@@ -23,6 +23,31 @@
                 variant="dashboard"
                 class="flex-none"
               />
+              <!-- Same boxes and row heights as UserStatsSummary, so nothing moves when it arrives. -->
+              <div
+                v-else-if="userGames.status !== Status.ERROR"
+                role="status"
+                aria-busy="true"
+                class="grid grid-cols-2 lg:grid-cols-4 gap-4"
+              >
+                <span class="sr-only">Loading your stats…</span>
+                <div
+                  v-for="n in 4"
+                  :key="n"
+                  aria-hidden="true"
+                  class="flex flex-col items-center p-1 border rounded-lg dark:border-stone-700/50 bg-stone-200/30 dark:bg-stone-900/40"
+                >
+                  <div class="h-[33px] flex items-center">
+                    <div class="skeleton-block h-6 w-12 rounded" />
+                  </div>
+                  <div class="h-6 flex items-center">
+                    <div class="skeleton-block h-4 w-16 rounded" />
+                  </div>
+                  <div class="h-6 flex items-center">
+                    <div class="skeleton-block h-3.5 w-10 rounded" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -51,6 +76,25 @@
                 </nuxt-link>
               </div>
             </div>
+            <!--
+              These cards load in the browser after the page shows. Until then a
+              placeholder of the same shape holds their row, so the Activity Feed
+              doesn't jump down when they arrive. A failed request shows nothing.
+            -->
+            <div
+              v-else-if="isLoading(roleOfTheDay.status.value)"
+              role="status"
+              aria-busy="true"
+              class="flex items-center gap-4 rounded-lg border border-stone-300 dark:border-stone-700/50 p-4"
+            >
+              <span class="sr-only">Loading the role of the day…</span>
+              <!-- my-0.5: the real token's link is 4px taller than the token. -->
+              <div aria-hidden="true" class="skeleton-block shrink-0 w-40 h-40 my-0.5 rounded-full" />
+              <div aria-hidden="true" class="flex flex-col gap-2">
+                <div class="skeleton-block h-4 w-28 rounded" />
+                <div class="skeleton-block h-6 w-36 rounded" />
+              </div>
+            </div>
             <div v-if="scriptsOfTheWeek.data.value" class="rounded-lg border border-stone-300 dark:border-stone-700/50 p-4">
               <h3 class="text-sm font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">Popular Scripts</h3>
               <ul class="space-y-1">
@@ -60,6 +104,25 @@
                   </nuxt-link>
                 </li>
               </ul>
+            </div>
+            <div
+              v-else-if="isLoading(scriptsOfTheWeek.status.value)"
+              role="status"
+              aria-busy="true"
+              class="rounded-lg border border-stone-300 dark:border-stone-700/50 p-4"
+            >
+              <span class="sr-only">Loading popular scripts…</span>
+              <div aria-hidden="true">
+                <div class="skeleton-block h-4 w-32 rounded mb-3" />
+                <div class="space-y-2">
+                  <div
+                    v-for="(width, i) in scriptSkeletonWidths"
+                    :key="i"
+                    class="skeleton-block h-4 rounded"
+                    :class="width"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -267,6 +330,34 @@
               <div v-if="nextCursor" ref="sentinelRef" class="flex justify-center py-8">
                 <Loading v-if="loadingMore" />
               </div>
+              <!-- The feed is drawn in the browser; until then, a few items of its shape. -->
+              <template #fallback>
+                <div role="status" aria-busy="true">
+                  <span class="sr-only">Loading the activity feed…</span>
+                  <ul aria-hidden="true" class="mt-4 flex flex-col gap-3 lg:gap-6">
+                    <li
+                      v-for="(height, i) in feedSkeletonHeights"
+                      :key="i"
+                      class="flex flex-col gap-2"
+                    >
+                      <div class="flex gap-2 items-center">
+                        <div class="skeleton-block shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-full" />
+                        <div class="skeleton-block h-4 w-56 max-w-full rounded" />
+                      </div>
+                      <div
+                        class="rounded-lg border dark:border-stone-700/50 bg-stone-200/30 dark:bg-stone-900/40 p-4 flex gap-4 items-center"
+                        :class="height"
+                      >
+                        <div class="skeleton-block shrink-0 w-20 h-20 rounded-full" />
+                        <div class="flex-1 flex flex-col gap-2">
+                          <div class="skeleton-block h-5 w-48 max-w-full rounded" />
+                          <div class="skeleton-block h-4 w-3/4 rounded" />
+                        </div>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </template>
             </ClientOnly>
 
           </div>
@@ -372,6 +463,11 @@ const [{ data: initialPage }, { data: events }] = await Promise.all([
 // Optional cards: they load in the browser and don't hold up the page.
 const roleOfTheDay = useFetch("/api/role_of_the_day", { server: false, lazy: true });
 const scriptsOfTheWeek = useFetch("/api/scripts_of_the_week", { server: false, lazy: true });
+// "idle" is the server render and the first browser render, before the
+// request starts.
+const isLoading = (status: string) => status === "idle" || status === "pending";
+const scriptSkeletonWidths = ["w-2/3", "w-1/2", "w-3/5", "w-2/5", "w-1/2"];
+const feedSkeletonHeights = ["h-28", "h-44", "h-32"];
 
 // Pagination state
 const allUpdates = ref(initialPage.value?.updates ?? []);
