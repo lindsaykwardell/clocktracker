@@ -108,6 +108,7 @@ type TokenCharacter = {
     initial_alignment?: string | null;
     name?: string | null;
     custom_role?: boolean;
+    alternate_token_urls?: string[] | null;
     [key: string]: unknown;
   } | null;
   related_role?: { token_url?: string | null; id?: string; name?: string | null; [key: string]: unknown } | null;
@@ -178,6 +179,7 @@ function hashString(value: string) {
 }
 const {
   alignmentSuffix,
+  isInferredCustomRole,
   isRoleAssetUrl,
   resolveRoleBaseUrl,
   roleBaseUrlFromId,
@@ -222,7 +224,7 @@ const dynamicTokenClass = computed(() => {
   let classes = imageSize.value;
 
   // If the character uses alignment-specific art, don't apply filters.
-  if (usesAlignmentVariant.value) {
+  if (usesAlignmentVariant.value || customAlignmentImage.value) {
     return classes;
   }
 
@@ -326,6 +328,22 @@ const usesAlignmentVariant = computed(() => {
   return alignmentSuffix(props.character?.role, props.character?.alignment) !== "";
 });
 
+// A homebrew character's own art for its other alignment. A script's image
+// array is [default, other alignment] for most characters, and
+// [default, good, evil] for Travellers; everything after the first is stored
+// as alternate_token_urls.
+const customAlignmentImage = computed(() => {
+  const role = props.character?.role;
+  if (!role || !isInferredCustomRole(role)) return undefined;
+  const alternates = role.alternate_token_urls?.filter((url) => url?.trim());
+  if (!alternates?.length) return undefined;
+  const suffix = alignmentSuffix(role, props.character?.alignment);
+  if (!suffix) return undefined;
+  const neutral =
+    (role.initial_alignment ?? (role.type === "TRAVELER" ? "NEUTRAL" : null)) === "NEUTRAL";
+  return alternates[neutral && suffix === "_e" ? 1 : 0];
+});
+
 // The generic good / evil character (the official generic art, not the
 // thumbs), for alignmentArt (see the prop).
 const genericAlignmentImage = computed(() => {
@@ -342,6 +360,9 @@ const image = computed(() => {
   }
   if (!props.character?.role && !props.character?.role_id) {
     return undefined;
+  }
+  if (customAlignmentImage.value) {
+    return customAlignmentImage.value;
   }
   const base = baseRoleImage.value;
   if (base) {
