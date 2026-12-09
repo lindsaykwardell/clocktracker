@@ -72,7 +72,7 @@ export const END_TRIGGER_ROLE_INCLUDES: Partial<
           "gnome",
           
           // Storyteller choice/"yes-but-don't"
-          // "boomdandy", // Game would be over
+          "boomdandy", // The pointed-at player dies: the Demon, or a third-to-last player.
           "angel", // Something bad could be death.
           "hells_librarian", // Something bad could be death.
           "big_wig",
@@ -150,7 +150,7 @@ export const END_TRIGGER_ROLE_INCLUDES: Partial<
           "gunslinger", // Could kill during final 3.
           
           // Storyteller choice/"yes-but-don't"
-          // "boomdandy", // Invalid cause "Game would be over"
+          "boomdandy", // The pointed-at player dies, leaving two alive.
           "angel", // Something bad could be death during final 3.
           "hells_librarian", // Something bad could be death during final 3.
           "big_wig", // Could die during final 3.
