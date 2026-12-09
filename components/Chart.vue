@@ -31,26 +31,27 @@
         </Button>
       </div>
     </div>
-    <Bar
-      v-if="options.type === 'BAR'"
-      :data="chartData"
-      :options="chartOptions"
-    />
-    <Pie
-      v-if="options.type === 'PIE'"
-      :data="chartData"
-      :options="chartOptions"
-    />
-    <PolarArea
-      v-if="options.type === 'POLAR_AREA'"
-      :data="polarData"
-      :options="polarOptions"
-      :plugins="[pivotSeparators]"
-    />
-    <List 
-      v-if="options.type === 'LIST'" 
-      :data="chartData" 
-    />
+    <div v-if="options.type === 'LIST'" class="chart-list">
+      <List :data="chartData" />
+    </div>
+    <div v-else class="chart-area">
+      <Bar
+        v-if="options.type === 'BAR'"
+        :data="chartData"
+        :options="chartOptions"
+      />
+      <Pie
+        v-if="options.type === 'PIE'"
+        :data="chartData"
+        :options="chartOptions"
+      />
+      <PolarArea
+        v-if="options.type === 'POLAR_AREA'"
+        :data="polarData"
+        :options="polarOptions"
+        :plugins="[pivotSeparators]"
+      />
+    </div>
   </div>
 </template>
 
@@ -935,6 +936,16 @@ const chartOptions = computed(() => ({
 <style scoped>
 .chart-container {
   max-width: v-bind(width);
+}
+
+/* The title sits above this, so the saved height is the chart's own. */
+.chart-area {
+  position: relative;
+  height: v-bind(height);
+}
+
+.chart-list {
   max-height: v-bind(height);
+  overflow-y: auto;
 }
 </style>
