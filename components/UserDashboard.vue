@@ -23,6 +23,31 @@
                 variant="dashboard"
                 class="flex-none"
               />
+              <!-- Same boxes and row heights as UserStatsSummary, so nothing moves when it arrives. -->
+              <div
+                v-else-if="userGames.status !== Status.ERROR"
+                role="status"
+                aria-busy="true"
+                class="grid grid-cols-2 lg:grid-cols-4 gap-4"
+              >
+                <span class="sr-only">Loading your stats…</span>
+                <div
+                  v-for="n in 4"
+                  :key="n"
+                  aria-hidden="true"
+                  class="flex flex-col items-center p-1 border rounded-lg dark:border-stone-700/50 bg-stone-200/30 dark:bg-stone-900/40"
+                >
+                  <div class="h-[33px] flex items-center">
+                    <div class="skeleton-block h-6 w-12 rounded" />
+                  </div>
+                  <div class="h-6 flex items-center">
+                    <div class="skeleton-block h-4 w-16 rounded" />
+                  </div>
+                  <div class="h-6 flex items-center">
+                    <div class="skeleton-block h-3.5 w-10 rounded" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -51,6 +76,25 @@
                 </nuxt-link>
               </div>
             </div>
+            <!--
+              These cards load in the browser after the page shows. Until then a
+              placeholder of the same shape holds their row, so the Activity Feed
+              doesn't jump down when they arrive. A failed request shows nothing.
+            -->
+            <div
+              v-else-if="isLoading(roleOfTheDay.status.value)"
+              role="status"
+              aria-busy="true"
+              class="flex items-center gap-4 rounded-lg border border-stone-300 dark:border-stone-700/50 p-4"
+            >
+              <span class="sr-only">Loading the role of the day…</span>
+              <!-- my-0.5: the real token's link is 4px taller than the token. -->
+              <div aria-hidden="true" class="skeleton-block shrink-0 w-40 h-40 my-0.5 rounded-full" />
+              <div aria-hidden="true" class="flex flex-col gap-2">
+                <div class="skeleton-block h-4 w-28 rounded" />
+                <div class="skeleton-block h-6 w-36 rounded" />
+              </div>
+            </div>
             <div v-if="scriptsOfTheWeek.data.value" class="rounded-lg border border-stone-300 dark:border-stone-700/50 p-4">
               <h3 class="text-sm font-semibold text-stone-500 dark:text-stone-400 uppercase tracking-wider mb-2">Popular Scripts</h3>
               <ul class="space-y-1">
@@ -61,6 +105,25 @@
                 </li>
               </ul>
             </div>
+            <div
+              v-else-if="isLoading(scriptsOfTheWeek.status.value)"
+              role="status"
+              aria-busy="true"
+              class="rounded-lg border border-stone-300 dark:border-stone-700/50 p-4"
+            >
+              <span class="sr-only">Loading popular scripts…</span>
+              <div aria-hidden="true">
+                <div class="skeleton-block h-4 w-32 rounded mb-3" />
+                <div class="space-y-2">
+                  <div
+                    v-for="(width, i) in scriptSkeletonWidths"
+                    :key="i"
+                    class="skeleton-block h-4 rounded"
+                    :class="width"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <hr class="border-stone-300 dark:border-stone-700/50" />
@@ -69,7 +132,7 @@
             <h2 class="text-3xl font-sorts">Activity Feed</h2>
             <ClientOnly>
               <ul class="mt-4 flex flex-col gap-3 lg:gap-6">
-                <li v-for="update in allUpdates" class="max-w-[800px] w-full mx-auto">
+                <li v-for="update in feedItems" class="max-w-[800px] w-full mx-auto">
                   <div class="flex flex-col gap-2">
                     <template v-if="update.kind === 'new_event'">
                       <div class="flex gap-2 items-center">
@@ -208,6 +271,29 @@
                         />
                       </div>
                     </template>
+                    <template v-else-if="update.kind === 'card_unlock'">
+                      <div class="flex gap-2 items-center">
+                        <Avatar :value="me.data.avatar" size="xs" aria-hidden="true" />
+                        <span class="text-sm text-stone-500 dark:text-stone-400">
+                          New statistic card unlocked in
+                          <nuxt-link
+                            :to="`/game/${update.unlock.game.id}`"
+                            class="font-semibold hover:underline"
+                          >
+                            your game on {{ formatGameDate(update.unlock.game.date) }}
+                          </nuxt-link>
+                        </span>
+                      </div>
+                      <ul>
+                        <RoleStatCard
+                          :card="update.unlock.card"
+                          :games="[]"
+                          is-me
+                          :username="me.data.username"
+                          variant="horizontal"
+                        />
+                      </ul>
+                    </template>
                     <template v-else-if="update.kind === 'forum_post' && featureFlags.isEnabled('forum')">
                       <div class="flex gap-2 items-center">
                         <Avatar
@@ -244,6 +330,34 @@
               <div v-if="nextCursor" ref="sentinelRef" class="flex justify-center py-8">
                 <Loading v-if="loadingMore" />
               </div>
+              <!-- The feed is drawn in the browser; until then, a few items of its shape. -->
+              <template #fallback>
+                <div role="status" aria-busy="true">
+                  <span class="sr-only">Loading the activity feed…</span>
+                  <ul aria-hidden="true" class="mt-4 flex flex-col gap-3 lg:gap-6">
+                    <li
+                      v-for="(height, i) in feedSkeletonHeights"
+                      :key="i"
+                      class="flex flex-col gap-2"
+                    >
+                      <div class="flex gap-2 items-center">
+                        <div class="skeleton-block shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-full" />
+                        <div class="skeleton-block h-4 w-56 max-w-full rounded" />
+                      </div>
+                      <div
+                        class="rounded-lg border dark:border-stone-700/50 bg-stone-200/30 dark:bg-stone-900/40 p-4 flex gap-4 items-center"
+                        :class="height"
+                      >
+                        <div class="skeleton-block shrink-0 w-20 h-20 rounded-full" />
+                        <div class="flex-1 flex flex-col gap-2">
+                          <div class="skeleton-block h-5 w-48 max-w-full rounded" />
+                          <div class="skeleton-block h-4 w-3/4 rounded" />
+                        </div>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </template>
             </ClientOnly>
 
           </div>
@@ -327,6 +441,10 @@ import dayjs from "dayjs";
 import type { Event } from "~/composables/useCommunities";
 import type { GameRecord } from "~/composables/useGames";
 import { Status } from "~/composables/useFetchStatus.js";
+import {
+  findRoleStatCardUnlocks,
+  type RoleStatCardUnlock,
+} from "~/composables/useRoleStatCards";
 
 definePageMeta({
   middleware: "auth",
@@ -337,9 +455,19 @@ const games = useGames();
 const featureFlags = useFeatureFlags();
 const isCapacitor = useRuntimeConfig().public.isCapacitorBuild;
 const { selectionChanged } = useHaptics();
-const { data: initialPage } = await useFetch("/api/dashboard/recent");
+// Started together, so the page waits for the slowest one, not both in turn.
+const [{ data: initialPage }, { data: events }] = await Promise.all([
+  useFetch("/api/dashboard/recent"),
+  useFetch<Event[]>("/api/events"),
+]);
+// Optional cards: they load in the browser and don't hold up the page.
 const roleOfTheDay = useFetch("/api/role_of_the_day", { server: false, lazy: true });
 const scriptsOfTheWeek = useFetch("/api/scripts_of_the_week", { server: false, lazy: true });
+// "idle" is the server render and the first browser render, before the
+// request starts.
+const isLoading = (status: string) => status === "idle" || status === "pending";
+const scriptSkeletonWidths = ["w-2/3", "w-1/2", "w-3/5", "w-2/5", "w-1/2"];
+const feedSkeletonHeights = ["h-28", "h-44", "h-32"];
 
 // Pagination state
 const allUpdates = ref(initialPage.value?.updates ?? []);
@@ -390,7 +518,6 @@ onMounted(() => {
   onUnmounted(() => observer?.disconnect());
 });
 
-const { data: events } = await useFetch<Event[]>("/api/events");
 const selectedDay = ref<dayjs.Dayjs | null>(dayjs());
 const selectedTab = ref<"updates" | "events">("updates");
 
@@ -417,6 +544,42 @@ const userGames = computed(() => {
   if (me.value.status !== Status.SUCCESS) return { status: Status.IDLE as const };
   return games.getByPlayer(me.value.data.username);
 });
+
+// The stat cards you've unlocked, each at the game that unlocked it. Worked
+// out from your games in the browser, after the feed has shown.
+const roles = useRoles();
+const statCardUnlocks = shallowRef<RoleStatCardUnlock[]>([]);
+
+type FeedItem =
+  | (typeof allUpdates.value)[number]
+  | { kind: "card_unlock"; date: string; unlock: RoleStatCardUnlock };
+
+// The feed with the unlocks mixed in by game date. Only unlocks within the
+// time the loaded pages cover: older ones come in as more pages load.
+const feedItems = computed<FeedItem[]>(() => {
+  const time = (date: string | Date) => new Date(date).getTime();
+  const oldestLoaded = nextCursor.value ? time(nextCursor.value) : -Infinity;
+  const unlocks = statCardUnlocks.value
+    .filter((unlock) => time(unlock.game.date) >= oldestLoaded)
+    .map((unlock) => ({
+      kind: "card_unlock" as const,
+      date: new Date(unlock.game.date).toISOString(),
+      unlock,
+    }));
+  return [...allUpdates.value, ...unlocks].toSorted(
+    (a, b) => time(b.date) - time(a.date)
+  );
+});
+
+// Game dates are stored as UTC midnight, as the game list shows them.
+const gameDateFormatter = new Intl.DateTimeFormat(
+  typeof navigator !== "undefined" ? navigator.language : "en-US",
+  { timeZone: "UTC" }
+);
+
+function formatGameDate(date: Date | string) {
+  return gameDateFormatter.format(new Date(date));
+}
 
 // Calendar-related functions
 
@@ -514,6 +677,26 @@ onMounted(async () => {
   if (me.value.status === Status.SUCCESS) {
     games.fetchPlayerGames(me.value.data.username);
   }
+  roles.fetchRoles();
+
+  watch(
+    () => [userGames.value, roles.roles.size] as const,
+    ([gamesState, roleCount], _, onCleanup) => {
+      if (gamesState.status !== Status.SUCCESS || roleCount === 0) return;
+      if (me.value.status !== Status.SUCCESS) return;
+      const username = me.value.data.username;
+      // After the feed has rendered, so the page doesn't wait for it.
+      const handle = setTimeout(() => {
+        statCardUnlocks.value = findRoleStatCardUnlocks(
+          gamesState.data,
+          username,
+          roles.getAllRoles()
+        );
+      });
+      onCleanup(() => clearTimeout(handle));
+    },
+    { immediate: true }
+  );
 });
 </script>
 

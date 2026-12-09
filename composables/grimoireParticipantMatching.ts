@@ -27,6 +27,18 @@ export function isEmptySeat(token: ParticipantMatchToken) {
 }
 
 /**
+ * A seat whose character isn't known but whose side is: a blank token set to
+ * good or evil (a Townsfolk the Kazali later makes a Minion). A blank token
+ * without a side is a character that isn't filled in yet.
+ */
+export function isUnknownCharacter(token: {
+  role_id?: string | null;
+  alignment?: string | null;
+}) {
+  return !token.role_id && (token.alignment === "GOOD" || token.alignment === "EVIL");
+}
+
+/**
  * Generates a stable participant id for tokens that do not have one yet.
  */
 export function createParticipantId() {

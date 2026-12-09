@@ -271,4 +271,14 @@ const roleLink = computed(() => {
       theme(colors.stone.100) 20px
     );
   }
+
+  .dark .is-hidden-card {
+    background: repeating-linear-gradient(
+      -55deg,
+      theme(colors.stone.900 / 40%),
+      theme(colors.stone.900 / 40%) 10px,
+      theme(colors.stone.800 / 40%) 10px,
+      theme(colors.stone.800 / 40%) 20px
+    );
+  }
 </style>

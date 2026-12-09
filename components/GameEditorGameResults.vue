@@ -115,7 +115,20 @@
             v-if="shouldShowEndTriggerCharacter"
             class="block col-span-2"
           >
-            <span class="block text-xs mb-[0.125rem]">Select triggering character</span>
+            <span class="flex items-center gap-1 text-xs mb-[0.125rem]">
+              Select triggering character
+              <InfoHint
+                v-if="shouldShowEndTriggerCharacter && endTriggerSeatOptions.length > 0"
+                label="About the triggering character"
+              >
+                <p v-if="advancedModeEnabled">
+                  Select a character from the last grimoire page or add custom character.
+                </p>
+                <p v-else>
+                  Select the last character from your roles or add custom character.
+                </p>
+              </InfoHint>
+            </span>
             <Input
               mode="select"
               v-model="endTriggerSeatSelection"
@@ -140,6 +153,12 @@
                 <option value="custom">Set custom character</option>
               </optgroup>
             </Input>
+            <span
+              v-if="endTriggerCharacterDescription"
+              class="block text-xs text-stone-600 mt-1"
+            >
+              {{ endTriggerCharacterDescription }}
+            </span>
             <Alert
               v-if="shouldShowEndTriggerCharacter && endTriggerSeatOptions.length === 0"
               color="info"
@@ -148,17 +167,9 @@
               No eligible characters for this trigger found, but you can add a custom character.
             </Alert>
             <p
-              v-else-if="shouldShowEndTriggerCharacter"
-              class="text-xs text-stone-600 mt-1"
+              v-else-if="!shouldShowEndTriggerCharacter"
+              class="text-xs text-stone-400 mt-1"
             >
-              <template v-if="advancedModeEnabled">
-                Select a character from the last grimoire page or add custom character.
-              </template>
-              <template v-else>
-                Select the last character from your roles or add custom character.
-              </template>
-            </p>
-            <p v-else class="text-xs text-stone-400 mt-1">
               Choose the trigger type and cause first.
             </p>
           </label>
@@ -228,6 +239,9 @@
           </div>
         </div>
       </div>
+      <Alert v-if="showUnusualEndTriggerRoleAlert" color="caution">
+        {{ unusualEndTriggerRoleAlertText }}
+      </Alert>
       <label
         v-if="
           game.end_trigger === GameEndTrigger.GAME_ENDED_EARLY ||
@@ -526,6 +540,39 @@ const endTriggerIncludeRoleIds = computed(() => {
   ];
 
   return Array.from(new Set(includes));
+});
+
+// Spells out that the triggering character is whoever's ability directly
+// ended the game, not whoever's information led to it. Not shown for a
+// nomination, where the character is simply the nominator.
+const endTriggerCharacterDescription = computed(() => {
+  if (props.game.end_trigger_cause === GameEndTriggerCause.NOMINATION) {
+    return "";
+  }
+  switch (props.game.end_trigger) {
+    case GameEndTrigger.NO_LIVING_DEMON:
+      return "The character whose ability directly killed, executed or changed the Demon.";
+    case GameEndTrigger.TWO_PLAYERS_LEFT_ALIVE:
+      return "The character whose ability directly killed, executed or changed the player that left two alive.";
+    default:
+      return "";
+  }
+});
+
+// A role outside the eligible list (picked from "Other Characters" or set as
+// a custom character) is allowed, but flagged so it's a deliberate choice.
+const showUnusualEndTriggerRoleAlert = computed(() => {
+  if (!shouldShowEndTriggerCharacter.value) return false;
+  if (!endTriggerRoleConfig.value) return false;
+  const roleId = props.game.end_trigger_role_id;
+  if (!roleId) return false;
+  return !endTriggerIncludeRoleIds.value.includes(roleId);
+});
+
+const unusualEndTriggerRoleAlertText = computed(() => {
+  const name = props.game.end_trigger_role?.name;
+  const subject = name ? `The ${name}'s ability` : "This character's ability";
+  return `${subject} can't normally end the game this way. Only keep it if its ability directly caused this ending, for example because of a Bootlegger rule.`;
 });
 
 const endTriggerSeatOptions = computed(() => {

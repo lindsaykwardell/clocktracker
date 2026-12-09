@@ -86,7 +86,8 @@
                   </Button>
                 </span>
               </summary>
-              <div class="grid grid-cols-[auto_1fr_auto] gap-x-4 gap-y-2 items-center border-t border-stone-700 px-3 py-4">
+              <!-- Phones: the tokens on one row, the fields below them at full width. -->
+              <div class="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto] gap-x-4 gap-y-2 items-center border-t border-stone-700 px-3 py-4">
                 <div class="flex items-center flex-col gap-1">
                   <div class="relative flex justify-center items-center">
                     <div class="token-container relative">
@@ -97,6 +98,7 @@
                             event.event_type === GrimoireEventType.ROLE_CHANGE
                           "
                           :character="grimoireEventPreviousSeatCharacter(event)"
+                          alignmentArt
                           size="md"
                           labelPosition="top"
                           class="pointer-events-none clip-token"
@@ -194,7 +196,7 @@
                     </span>
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-2 gap-2 col-span-full order-last sm:col-span-1 sm:order-none">
                   <label>
                     <span class="block text-xs mb-[0.125rem]">Event type</span>
                     <Input
@@ -338,7 +340,7 @@
                     event.event_type !== null &&
                     event.event_type !== GrimoireEventType.NOT_RECORDED
                   "
-                  class="relative flex justify-center items-center aspect-square"
+                  class="relative flex justify-center items-center aspect-square justify-self-end sm:justify-self-auto"
                 >
                   <Token
                     v-if="event.by_role_id"
@@ -369,7 +371,7 @@
                 </div>
                 <div
                   v-if="endTriggerForEvent(event)"
-                  class="col-span-3 flex items-center gap-2 flex-wrap border-t border-stone-700 pt-3"
+                  class="col-span-full order-last sm:order-none flex items-center gap-2 flex-wrap border-t border-stone-700 pt-3"
                 >
                   <span
                     v-if="eventEndedGame(event)"
@@ -637,7 +639,13 @@ function grimoireEventPreviousSeatCharacter(event: {
     event.grimoire_page - 1,
     event.participant_id
   );
-  if (!token || !token.role) return blankCharacter();
+  if (!token) return blankCharacter();
+  // A blank token set to good or evil: the generic character (alignmentArt).
+  if (!token.role) {
+    return token.alignment === "GOOD" || token.alignment === "EVIL"
+      ? { name: "", alignment: token.alignment }
+      : blankCharacter();
+  }
 
   return {
     name: token.role?.name ?? "",

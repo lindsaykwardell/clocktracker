@@ -107,7 +107,7 @@
         </a>
         <Token
           v-else
-          :alignmentArt="props.readonly"
+          alignmentArt
           @clickRole="
             !props.readonly ? openRoleSelectionDialog(token, 'role') : null
           "
@@ -123,7 +123,8 @@
             'cursor-pointer': !props.readonly,
           }"
           :alwaysShowAlignment="
-            !props.readonly && (!!token.role || !!token.player_name)
+            !props.readonly &&
+            (!!token.role || !!token.player_name || !!token.alignment)
           "
         />
         <div v-if="!props.readonly" class="relative z-50">

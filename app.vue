@@ -287,6 +287,25 @@ body {
     @apply bg-stone-50 dark:bg-stone-800 font-gothic dark:text-stone-100;
 }
 
+/* iOS Safari draws date and time fields its own way: wider than the form
+   (they ignore width: 100%), taller than the other fields, with the value
+   centred. Only on iOS (the only browser with -webkit-touch-callout). */
+@supports (-webkit-touch-callout: none) {
+    input[type="date"],
+    input[type="datetime-local"],
+    input[type="time"] {
+        -webkit-appearance: none;
+        appearance: none;
+        min-inline-size: 0;
+    }
+
+    input::-webkit-date-and-time-value {
+        text-align: start;
+        /* An empty field would otherwise collapse to no height. */
+        min-block-size: 1lh;
+    }
+}
+
 /*
  * Games at the top of a profile: whole rows only. The game grid fits
  * floor(width / 360px) tiles per row (260px below md), so the grid's own width

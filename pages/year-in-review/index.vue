@@ -10,10 +10,10 @@ const router = useRouter();
 
 onMounted(async () => {
   if (user.value.status === Status.SUCCESS) {
-    const yirId = await $fetch("/api/year_in_review");
+    const review = await $fetch("/api/year_in_review");
 
-    if (yirId) {
-      router.push(`/year-in-review/${new Date().getFullYear()}/${yirId}`);
+    if (review) {
+      router.push(`/year-in-review/${review.year}/${review.id}`);
     } else {
       router.push("/404");
     }

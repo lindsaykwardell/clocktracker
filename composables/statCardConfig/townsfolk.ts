@@ -1400,6 +1400,46 @@ export const TOWNSFOLK_ROLE_STAT_CARD_DEFINITIONS: RoleStatCardDefinition[] = [
         : `Be the Grandmother's grandchild.`,
   },
   {
+    id: "grandmother_spy",
+    category: "role",
+    scope: "as_role",
+    globalDataNeeds: ["grimoire_events", "grimoire_state"],
+    script: "experimental",
+    roleIds: ["grandmother"],
+    source: "grimoire_event",
+    label: "Bad Eyesight",
+    getCount: ({ games, roleId }) =>
+      !roleId
+        ? 0
+        : countMatchingEvents(games, (game, event) => {
+            if (
+              event.by_role_id !== roleId ||
+              event.event_type !== GrimoireEventType.OTHER ||
+              event.status_source !== "Grandchild"
+            ) {
+              return false;
+            }
+
+            const currentToken = getEventCurrentToken(game, event);
+            const previousToken = getEventPreviousToken(game, event);
+
+            return (
+              currentToken?.role_id === "spy" ||
+              previousToken?.role_id === "spy"
+            );
+          }),
+    getSentence: ({ count, isMe }) =>
+      count > 0
+        ? (isMe
+          ? `As the Grandmother, you've seen the Spy as your grandchild ${times(count)}.`
+          : `As the Grandmother, this player has seen the Spy as their grandchild ${times(count)}.`)
+        : `As the Grandmother, see the Spy as your grandchild.`,
+    getGlobalSentence: ({ count }) =>
+      count > 0
+        ? `A Spy has been seen as a grandchild by a Grandmother at least ${times(count)}.`
+        : `No Spy has been seen as a grandchild by a Grandmother yet.`,
+  },
+  {
     id: "high_priestess_top_role",
     category: "role",
     visibility: "global",
