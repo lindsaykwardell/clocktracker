@@ -1127,7 +1127,9 @@ useHead({
   width: min(100%, 720px);
   margin: 0 auto;
 }
-/* Above the meta row, so the close button doesn't cover the last tick. */
+/* Above the meta row, so the ticks' tall tap areas reach down past the bars.
+   The close button sits above them again (see .close); it starts below the
+   bars themselves, so the last tick stays clickable on its visible line. */
 .ticks {
   position: relative;
   z-index: 1;
@@ -1178,6 +1180,8 @@ useHead({
 }
 .close {
   pointer-events: auto;
+  position: relative;
+  z-index: 2;
   width: 44px;
   height: 44px;
   margin: -12px -12px -12px 0;
