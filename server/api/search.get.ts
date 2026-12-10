@@ -217,17 +217,6 @@ export default defineProtectedHandler("search", async (handler) => {
             },
           ],
         },
-        include: {
-          _count: {
-            select: {
-              games: {
-                where: {
-                  parent_game_id: null,
-                },
-              },
-            },
-          },
-        },
         orderBy: [
           {
             name: "asc",
@@ -237,6 +226,22 @@ export default defineProtectedHandler("search", async (handler) => {
           },
         ],
         take: 50,
+      }).then(async (matches) => {
+        if (!matches.length) return [];
+
+        const counts = await prisma.game.groupBy({
+          by: ["script_id"],
+          where: {
+            script_id: { in: matches.map((script) => script.id) },
+            parent_game_id: null,
+          },
+          _count: { _all: true },
+        });
+        const gamesByScript = new Map(counts.map((row) => [row.script_id, row._count._all]));
+        return matches.map((script) => ({
+          ...script,
+          _count: { games: gamesByScript.get(script.id) ?? 0 },
+        }));
       })
     : null;
 
