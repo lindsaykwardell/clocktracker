@@ -1,5 +1,5 @@
 import { defineProtectedHandler } from "~/server/utils/protectedHandler";
-import { PrivacySetting } from "~/server/generated/prisma/client";
+import { Prisma, PrivacySetting } from "~/server/generated/prisma/client";
 import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
 import { addUserKofiLevel } from "../utils/addUserKofiLevel";
 import geolib from "geolib";
@@ -159,17 +159,6 @@ export default defineProtectedHandler("search", async (handler) => {
       time_zone: true,
       city_id: true,
       city: true,
-      _count: {
-        select: {
-          members: true,
-          admins: true,
-          posts: {
-            where: {
-              deleted: false,
-            },
-          },
-        },
-      },
     },
     orderBy: [
       {
@@ -186,6 +175,22 @@ export default defineProtectedHandler("search", async (handler) => {
       },
     ],
     take: 50,
+  }).then(async (matches) => {
+    if (!matches.length) return [];
+    const ids = Prisma.join(matches.map((community) => community.id));
+    const counts = await prisma.$queryRaw<{ id: number; members: number; admins: number; posts: number }[]>`
+      SELECT id,
+        (SELECT count(*)::int FROM "_CommunityMember" WHERE "A" = matched.id) AS members,
+        (SELECT count(*)::int FROM "_CommunityAdmin" WHERE "A" = matched.id) AS admins,
+        COALESCE(p.posts, 0) AS posts
+      FROM unnest(ARRAY[${ids}]::int[]) AS matched(id)
+      LEFT JOIN (
+        SELECT community_id, count(*)::int AS posts FROM "CommunityPost"
+        WHERE community_id IN (${ids}) AND NOT deleted GROUP BY community_id
+      ) p ON p.community_id = matched.id
+    `;
+    const byId = new Map(counts.map(({ id, ...count }) => [id, count]));
+    return matches.map((community) => ({ ...community, _count: byId.get(community.id)! }));
   });
 
   const scriptsPromise = query.length >= 3
@@ -217,17 +222,6 @@ export default defineProtectedHandler("search", async (handler) => {
             },
           ],
         },
-        include: {
-          _count: {
-            select: {
-              games: {
-                where: {
-                  parent_game_id: null,
-                },
-              },
-            },
-          },
-        },
         orderBy: [
           {
             name: "asc",
@@ -237,6 +231,28 @@ export default defineProtectedHandler("search", async (handler) => {
           },
         ],
         take: 50,
+      }).then(async (matches) => {
+        if (!matches.length) return [];
+
+        const seen = new Set<string>();
+        const scripts = matches.filter((script) => {
+          if (seen.has(script.script_id)) return false;
+          seen.add(script.script_id);
+          return true;
+        });
+        const counts = await prisma.game.groupBy({
+          by: ["script_id"],
+          where: {
+            script_id: { in: scripts.map((script) => script.id) },
+            parent_game_id: null,
+          },
+          _count: { _all: true },
+        });
+        const gamesByScript = new Map(counts.map((row) => [row.script_id, row._count._all]));
+        return scripts.map((script) => ({
+          ...script,
+          _count: { games: gamesByScript.get(script.id) ?? 0 },
+        }));
       })
     : null;
 
@@ -326,23 +342,22 @@ export default defineProtectedHandler("search", async (handler) => {
             },
           ],
         },
-        // We need to count the number of games a given role appears in
-        // Roles are included in games via Character, which has a many to one relationship with Game
-        // We can't use _count here because it doesn't support nested includes
-        include: {
-          _count: {
-            select: {
-              scripts: true,
-              character: true,
-            },
-          },
-        },
         orderBy: [
           {
             name: "asc",
           },
         ],
         take: 50,
+      }).then(async (matches) => {
+        if (!matches.length) return [];
+        const counts = await prisma.$queryRaw<{ id: string; scripts: number; games: number }[]>`
+          SELECT id,
+            (SELECT count(*)::int FROM "_RoleToScript" WHERE "A" = matched.id) AS scripts,
+            (SELECT count(*)::int FROM "Character" WHERE role_id = matched.id) AS games
+          FROM unnest(ARRAY[${Prisma.join(matches.map((role) => role.id))}]::text[]) AS matched(id)
+        `;
+        const byId = new Map(counts.map(({ id, ...count }) => [id, count]));
+        return matches.map((role) => ({ ...role, _count: byId.get(role.id)! }));
       })
     : null;
 
@@ -389,13 +404,7 @@ export default defineProtectedHandler("search", async (handler) => {
   return {
     communities: sortedCommunities,
     users: usersWithKofiLevel,
-    scripts: scripts.reduce((acc, script) => {
-      if (!acc.some((s) => s.script_id === script.script_id)) {
-        acc.push(script);
-      }
-
-      return acc;
-    }, [] as typeof scripts),
+    scripts,
     roles: roles.map((role) => ({
       id: role.id,
       name: role.name,
@@ -405,7 +414,7 @@ export default defineProtectedHandler("search", async (handler) => {
       token_url: role.token_url,
       _count: {
         scripts: role._count.scripts,
-        games: role._count.character,
+        games: role._count.games,
       },
     })),
   };
