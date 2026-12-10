@@ -18,6 +18,8 @@ test("embedded image backfill against PostgreSQL", { skip: !process.env.IMAGE_MI
       CREATE TABLE "Role" (id text PRIMARY KEY, token_url text NOT NULL, alternate_token_urls text[] NOT NULL);
       CREATE TABLE "Script" (id integer PRIMARY KEY, json text, logo text, background text);
     `);
+    // A full page without candidates must not hide an image on the next page.
+    await db.query(`INSERT INTO "Script" (id) SELECT generate_series(-40, -1)`);
     const image = await sharp({ create: { width: 2, height: 2, channels: 4, background: "red" } }).png().toBuffer();
     const data = `data:image/png;base64,${image.toString("base64")}`;
     await db.query('INSERT INTO "Role" VALUES ($1, $2, $3)', ["custom", data, [data, "https://example.com/image.png"]]);
@@ -36,7 +38,7 @@ test("embedded image backfill against PostgreSQL", { skip: !process.env.IMAGE_MI
       assert.match(role.token_url, /role-images\/.*\.webp$/);
       assert.equal(role.alternate_token_urls[0], role.token_url);
       assert.equal(role.alternate_token_urls[1], "https://example.com/image.png");
-      const script = (await db.query('SELECT * FROM "Script"')).rows[0];
+      const script = (await db.query('SELECT * FROM "Script" WHERE id = 1')).rows[0];
       assert.equal(script.logo, role.token_url);
       assert.ok(!script.json.includes("data:image"));
       const uploads = send.mock.callCount();

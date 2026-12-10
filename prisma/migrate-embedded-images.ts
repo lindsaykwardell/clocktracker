@@ -38,25 +38,37 @@ export async function migrateEmbeddedImages(db: Client) {
     if (updated.rowCount !== 1) throw new Error("Role changed during image migration; retry the release.");
   }
 
-  const scripts = await db.query<{ id: number; json: string | null; logo: string | null; background: string | null }>(`
-    SELECT id, json, logo, background FROM "Script"
-    WHERE json ILIKE '%data:%' OR logo ILIKE 'data:%' OR background ILIKE 'data:%'
-  `);
   let scriptsUpdated = 0;
-  for (const script of scripts.rows) {
-    const body = script.json === null ? null : JSON.parse(script.json);
-    if (body !== null) await storeScriptImages(body);
-    const json = body === null ? null : JSON.stringify(body);
-    const logo = script.logo === null ? null : await storeEmbeddedImage(script.logo);
-    const background = script.background === null ? null : await storeEmbeddedImage(script.background);
-    if (json === script.json && logo === script.logo && background === script.background) continue;
-    const updated = await db.query(`
-      UPDATE "Script" SET json = $1, logo = $2, background = $3
-      WHERE id = $4 AND json IS NOT DISTINCT FROM $5
-        AND logo IS NOT DISTINCT FROM $6 AND background IS NOT DISTINCT FROM $7
-    `, [json, logo, background, script.id, script.json, script.logo, script.background]);
-    if (updated.rowCount !== 1) throw new Error("Script changed during image migration; retry the release.");
-    scriptsUpdated++;
+  let afterId: number | null = null;
+  while (true) {
+    // Page by primary key before inspecting potentially large JSON values.
+    const page: { rows: { id: number }[] } = await db.query<{ id: number }>(
+      `SELECT id FROM "Script" ${afterId === null ? "" : "WHERE id > $1"} ORDER BY id LIMIT 32`,
+      afterId === null ? [] : [afterId],
+    );
+    if (!page.rows.length) break;
+    const ids = page.rows.map(({ id }) => id);
+    const scripts = await db.query<{ id: number; json: string | null; logo: string | null; background: string | null }>(`
+      SELECT id, json, logo, background FROM "Script"
+      WHERE id = ANY($1::integer[])
+        AND (json ILIKE '%data:%' OR logo ILIKE 'data:%' OR background ILIKE 'data:%')
+    `, [ids]);
+    for (const script of scripts.rows) {
+      const body = script.json === null ? null : JSON.parse(script.json);
+      if (body !== null) await storeScriptImages(body);
+      const json = body === null ? null : JSON.stringify(body);
+      const logo = script.logo === null ? null : await storeEmbeddedImage(script.logo);
+      const background = script.background === null ? null : await storeEmbeddedImage(script.background);
+      if (json === script.json && logo === script.logo && background === script.background) continue;
+      const updated = await db.query(`
+        UPDATE "Script" SET json = $1, logo = $2, background = $3
+        WHERE id = $4 AND json IS NOT DISTINCT FROM $5
+          AND logo IS NOT DISTINCT FROM $6 AND background IS NOT DISTINCT FROM $7
+      `, [json, logo, background, script.id, script.json, script.logo, script.background]);
+      if (updated.rowCount !== 1) throw new Error("Script changed during image migration; retry the release.");
+      scriptsUpdated++;
+    }
+    afterId = ids[ids.length - 1];
   }
   console.log(`Embedded images migrated: ${roles.rowCount} roles, ${scriptsUpdated} scripts.`);
 }
