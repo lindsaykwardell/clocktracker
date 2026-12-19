@@ -276,6 +276,8 @@ ChartJS.defaults.set("plugins.datalabels", {
 ChartJS.defaults.set("animation", false as unknown as Record<string, unknown>);
 </script>
 
+<style src="./assets/cards.css"></style>
+<style src="./assets/profile-games.css"></style>
 <style>
 /* Keep room for the scrollbar on every page, so content doesn't shift
    sideways between pages (or tabs) that do and don't scroll. */
@@ -303,56 +305,6 @@ body {
         text-align: start;
         /* An empty field would otherwise collapse to no height. */
         min-block-size: 1lh;
-    }
-}
-
-/*
- * Games at the top of a profile: whole rows only. The game grid fits
- * floor(width / 360px) tiles per row (260px below md), so the grid's own width
- * says how many columns there are. Show one row from three columns up, three
- * rows of two, two rows of one, and hide the rest. Used by UserProfile and
- * ProfileSkeleton.
- */
-.profile-games {
-    container-type: inline-size;
-}
-
-@media (max-width: 767.98px) {
-    @container (max-width: 519.98px) {
-        .profile-games > ul > li:nth-child(n + 3) { display: none; }
-    }
-    @container (min-width: 520px) {
-        .profile-games > ul > li:nth-child(n + 7) { display: none; }
-    }
-}
-
-@media (min-width: 768px) {
-    @container (max-width: 719.98px) {
-        .profile-games > ul > li:nth-child(n + 3) { display: none; }
-    }
-    @container (min-width: 720px) and (max-width: 1079.98px) {
-        .profile-games > ul > li:nth-child(n + 7) { display: none; }
-    }
-    @container (min-width: 1080px) and (max-width: 1439.98px) {
-        .profile-games > ul > li:nth-child(n + 4) { display: none; }
-    }
-    @container (min-width: 1440px) and (max-width: 1799.98px) {
-        .profile-games > ul > li:nth-child(n + 5) { display: none; }
-    }
-    @container (min-width: 1800px) and (max-width: 2159.98px) {
-        .profile-games > ul > li:nth-child(n + 6) { display: none; }
-    }
-    @container (min-width: 2160px) and (max-width: 2519.98px) {
-        .profile-games > ul > li:nth-child(n + 7) { display: none; }
-    }
-    @container (min-width: 2520px) and (max-width: 2879.98px) {
-        .profile-games > ul > li:nth-child(n + 8) { display: none; }
-    }
-    @container (min-width: 2880px) and (max-width: 3239.98px) {
-        .profile-games > ul > li:nth-child(n + 9) { display: none; }
-    }
-    @container (min-width: 3240px) {
-        .profile-games > ul > li:nth-child(n + 10) { display: none; }
     }
 }
 
@@ -402,40 +354,6 @@ body {
     }
 }
 
-.ct-card {
-    @apply p-4 relative rounded border dark:border-stone-700/50 bg-stone-300/30 dark:bg-stone-900/40 overflow-hidden;
-
-    &--event {
-        @apply p-0;
-    }
-
-    &__title {
-        @apply font-sorts text-xl lg:text-2xl;
-    }
-
-    &__subline {
-        @apply text-sm text-stone-500 dark:text-stone-400;
-    }
-
-    &__tags {
-        @apply flex gap-6 mt-2 text-stone-600;
-    }
-
-    a:not(.overlay-link),
-    button:not(.overlay-link) {
-        position: relative;
-        z-index: 1;
-    }
-
-    .overlay-link::after {
-        content: "";
-        inset: 0;
-        position: absolute;
-
-        @apply transition duration-150 rounded border border-transparent hover:border-purple-700;
-    }
-}
-
 .ct-contextual-links,
 .ct-contextual-links-compact {
   @apply absolute right-0 z-10;
@@ -466,22 +384,6 @@ body {
     --vs-dropdown-option--active-bg: #664cc3;
     --vs-dropdown-option--active-color: #eeeeee;
 
-    --color-base-100: theme(colors.stone.100);
-    --color-base-200: theme(colors.stone.200);
-    --color-base-300: theme(colors.stone.300);
-    --color-base-content: theme(colors.zinc.900);
-
-    --tailwind-spacing: 0.25rem;
-    --border: 1px;
-    --depth: 1;
-    --noise: 0;
-}
-
-.dark {
-    --color-base-100: theme(colors.stone.800);
-    --color-base-200: theme(colors.stone.900);
-    --color-base-300: theme(colors.stone.950);
-    --color-base-content: theme(colors.stone.100);
 }
 
 .post img {
@@ -499,103 +401,8 @@ body {
 
 /* Grimoire chrome shared by the game page and GameEditor (add/edit game).
    Kept global so it is present no matter which page is loaded first. */
-.grimoire {
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    display: block;
-    inset: 0;
-    transition: opacity 0.3s;
-    pointer-events: none;
-  }
-
-  &::before {
-    background: url("/img/ui/cloud-pattern.webp");
-    opacity: 0;
-  }
-
-  &::after {
-    background-color: theme(colors.indigo.950);
-    opacity: 0;
-  }
-
-  &--night {
-    &::before {
-      opacity: .2;
-    }
-
-    &::after {
-      opacity: .4;
-    }
-  }
-
-  .overflow-scroll {
-    /* Compensate scrollbars (and page count) so tokens are centered */
-    padding-inline-start: 1rem;
-    padding-block-start: 5rem;
-    padding-block-end: 5rem;
-
-    scrollbar-width: thin;
-    scrollbar-color: oklch(44.4% 0.011 73.639) transparent;
-    scrollbar-gutter: stable;
-  }
-}
-
-.grimoire-title-wrapper {
-  @apply absolute w-full flex flex-col justify-center items-center;
-
-  inset-block-start: 1rem;
-  z-index: 10;
-}
-
-.grimoire-title {
-  @apply font-sorts font-semibold text-lg text-stone-800;
-
-  position: relative;
-  min-inline-size: 12rem;
-  margin-inline: 16px;
-  padding: .825rem 1rem .75rem;
-  text-align: center;
-  line-height: 1.25rem;
-  background-color: theme(colors.amber.50);
-  border: 2px solid theme(colors.grimtitle);
-  outline: 1px solid theme(colors.grimtitle);
-  outline-offset: -5px;
-
-  &::before,
-  &::after {
-    content: "";
-    background-image: url('/img/ui/vector.svg');
-    width: 16px;
-    height: 27px;
-    background-size: 16px;
-    background-position: center;
-    background-repeat: no-repeat;
-    position: absolute;
-    right: -18px;
-    top: 0;
-    bottom: 0;
-    margin-block: auto;
-  }
-
-  &::before {
-    right: auto;
-    left: -18px;
-    transform: rotate(-180deg);
-  }
-}
-
-.grimoire-pager {
-  @apply text-xs text-black;
-
-  position: relative;
-  z-index: 1;
-  padding: .125rem .25rem;
-  background: theme(colors.amber.50);
-  border: 1px solid theme(colors.grimtitle);
-  border-block-start: none;
-  border-end-start-radius: 0.375rem;
-  border-end-end-radius: 0.375rem;
-}
 </style>
+
+<style src="./assets/grimoire.css"></style>
+
+<style src="./assets/control-theme.css"></style>

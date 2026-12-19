@@ -58,18 +58,18 @@
 import { Bar, Pie, PolarArea } from "vue-chartjs";
 import { colord, extend } from "colord";
 import mixPlugin from "colord/plugins/mix";
-import { WinStatus_V2, type GameRecord } from "~/composables/useGames";
+import { isStorytellerForGame, WinStatus_V2, type GameRecord } from "~/composables/useGames";
 import { chartColors } from "~/composables/useChartColors";
 
 extend([mixPlugin]);
 
 const { Script, isBaseScript } = useScripts();
-const me = useMe()
 
 type DataType = "ROLE" | "ALIGNMENT" | "SCRIPT" | "GAME_SIZE" | "WIN";
 
 const props = defineProps<{
   games: GameRecord[];
+  username?: string;
   options: {
     id?: number;
     title: string;
@@ -85,10 +85,9 @@ const props = defineProps<{
   showControls?: boolean;
 }>();
 
-function is_storyteller(game: GameRecord) {
-  if (me.value.status !== Status.SUCCESS) return false;
-  return game.is_storyteller || game.storyteller === me.value.data.username || game.co_storytellers.includes(me.value.data.username)
-} 
+function isStoryteller(game: GameRecord) {
+  return isStorytellerForGame(game, props.username ?? game.user.username);
+}
 
 const emit = defineEmits(["deleteChart"]);
 
@@ -112,11 +111,11 @@ const chartData = computed(() => {
     // Split storyteller vs non-storyteller completely
     if (props.options.storyteller_only) {
       // Only storyteller / co-storyteller games
-      return is_storyteller(game);
+      return isStoryteller(game);
     }
 
     // Only non-storyteller games for player stats
-    return !is_storyteller(game);
+    return !isStoryteller(game);
   });
 
   // Filter games based on the data type we're displaying
@@ -127,7 +126,7 @@ const chartData = computed(() => {
     switch (props.options.data) {
       case "ROLE":
         // For storyteller games, we don't need a character - they're counted separately
-        return is_storyteller(game) || !!lastCharacter?.role?.type;
+        return isStoryteller(game) || !!lastCharacter?.role?.type;
       case "ALIGNMENT":
         return !!lastCharacter?.alignment;
       case "WIN":
@@ -168,7 +167,7 @@ const chartData = computed(() => {
         game.player_characters[game.player_characters.length - 1]?.role
           ?.type === "TRAVELER"
     ).length;
-    const storyteller = games.filter((game) => is_storyteller(game)).length;
+    const storyteller = games.filter((game) => isStoryteller(game)).length;
     const total =
       townsfolk + outsider + minion + demon + traveler + storyteller;
     return {
@@ -198,7 +197,7 @@ const chartData = computed(() => {
           (game) =>
             game.player_characters[game.player_characters.length - 1]?.role
               ?.type === "TRAVELER",
-          (game) => is_storyteller(game),
+          (game) => isStoryteller(game),
         ],
         [
           chartColors.townsfolk,
@@ -526,7 +525,7 @@ function getPivot(
     );
     const storyteller = validators.map(
       (validator) =>
-        games.filter((game) => game.is_storyteller && validator(game)).length
+        games.filter((game) => isStoryteller(game) && validator(game)).length
     );
 
     const total = [

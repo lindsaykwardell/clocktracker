@@ -8,6 +8,35 @@ type RoleLike = {
 
 type AlignmentLike = string;
 
+export const alignmentSuffix = (
+    role?: { initial_alignment?: AlignmentLike | null; type?: string | null } | null,
+    alignment?: AlignmentLike | null
+  ) => {
+    if (!role || !alignment || alignment === "NEUTRAL") {
+      return "";
+    }
+    if (role.type === "FABLED" || role.type === "LORIC") {
+      return "";
+    }
+    const inferredInitial =
+      role.initial_alignment ??
+      (role.type === "TRAVELER"
+        ? "NEUTRAL"
+        : role.type === "TOWNSFOLK" || role.type === "OUTSIDER"
+        ? "GOOD"
+        : role.type === "MINION" || role.type === "DEMON"
+        ? "EVIL"
+        : "NEUTRAL");
+
+    if (inferredInitial === "NEUTRAL") {
+      return alignment === "GOOD" ? "_g" : "_e";
+    }
+    if (inferredInitial && inferredInitial !== alignment) {
+      return alignment === "GOOD" ? "_g" : "_e";
+    }
+    return "";
+  };
+
 export const useRoleImage = () => {
   const {
     public: { assetVersion },
@@ -94,35 +123,6 @@ export const useRoleImage = () => {
   };
 
   // Alignment variants are encoded by suffix for local assets (_g/_e).
-  const alignmentSuffix = (
-    role?: { initial_alignment?: AlignmentLike | null; type?: string | null } | null,
-    alignment?: AlignmentLike | null
-  ) => {
-    if (!role || !alignment || alignment === "NEUTRAL") {
-      return "";
-    }
-    if (role.type === "FABLED" || role.type === "LORIC") {
-      return "";
-    }
-    const inferredInitial =
-      role.initial_alignment ??
-      (role.type === "TRAVELER"
-        ? "NEUTRAL"
-        : role.type === "TOWNSFOLK" || role.type === "OUTSIDER"
-        ? "GOOD"
-        : role.type === "MINION" || role.type === "DEMON"
-        ? "EVIL"
-        : "NEUTRAL");
-
-    if (inferredInitial === "NEUTRAL") {
-      return alignment === "GOOD" ? "_g" : "_e";
-    }
-    if (inferredInitial && inferredInitial !== alignment) {
-      return alignment === "GOOD" ? "_g" : "_e";
-    }
-    return "";
-  };
-
   // Build final image URL: size folder + extension + cache-bust.
   const sizeAdjustedUrl = (
     url?: string,

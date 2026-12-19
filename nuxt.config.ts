@@ -19,6 +19,17 @@ export default defineNuxtConfig({
     port: 3001,
   },
 
+  hooks: {
+    async "nitro:config"(config) {
+      if (isCapacitorBuild) return;
+      const { resolve } = await import("node:path");
+      const { buildArchive } = await import("./archive/build.mjs");
+      const dir = resolve("node_modules/.cache/clocktracker/archive-viewer");
+      await buildArchive(resolve("."), dir);
+      (config.serverAssets ??= []).push({ baseName: "archive-viewer", dir });
+    },
+  },
+
   modules: [
     "@nuxtjs/tailwindcss",
     "@nuxtjs/supabase",

@@ -8,18 +8,14 @@
         <h3 class="text-2xl">Export Game Data</h3>
         <div class="w-full text-left max-w-[80ch]">
           <p class="text-stone-500 dark:text-stone-400">
-            Exporting game data will download a CSV file with all of your game
-            details. Some details, such as the grimoire and attached files, cannot
-            be exported.
+            The HTML archive includes games, stats, and attached photos for offline viewing.
+            Photos can make the download large. Anyone with the file can read your private game history.
           </p>
         </div>
-        <Button
-          component="a"
-          href="/api/export"
-          color="primary"
-        >
-          Export Data
-        </Button>
+        <div class="flex flex-wrap gap-3">
+          <Button component="a" href="/api/export/html" download color="primary">Download HTML archive</Button>
+          <Button component="a" href="/api/export" download>Download CSV</Button>
+        </div>
       </div>
       
     </section>

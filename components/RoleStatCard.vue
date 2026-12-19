@@ -1,5 +1,5 @@
 <template>
-  <li 
+  <component :is="component"
     class="relative flex gap-3 rounded-lg"
     :class="{
       'bg-stone-300/30 dark:bg-stone-900/40': !isDimmed,
@@ -108,7 +108,7 @@
         :rows="debugRows"
       />
     </template>
-  </li>
+  </component>
 </template>
 
 <script setup lang="ts">
@@ -123,6 +123,7 @@ import { useStatsDebug } from "~/composables/useStatsDebug";
 
 const props = withDefaults(
   defineProps<{
+    component?: "li" | "div";
     card: RoleStatCardRecord & {
       preview?: {
         count: number;
@@ -151,6 +152,7 @@ const props = withDefaults(
     variant?: "vertical" | "horizontal";
 }>(),
   { 
+    component:"li",
     variant:"vertical",
     showHiddenStyling: true,
     showRoleImage: true,

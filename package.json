@@ -13,6 +13,7 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare && prisma generate && node scripts/patch-prisma.js",
     "test": "playwright test",
+    "test:archive": "node --import tsx --test tests/archive/*.test.ts",
     "test:unit": "node --import tsx --test tests/unit/*.test.ts",
     "build:capacitor": "CAPACITOR_BUILD=true nuxt generate",
     "cap:sync": "npx cap sync",
@@ -36,6 +37,7 @@
     "@types/ua-parser-js": "^0.7.39",
     "@types/web-push": "^3.6.4",
     "@vite-pwa/nuxt": "^1.0.0",
+    "@vitejs/plugin-vue": "^6.0.5",
     "nuxt": "^3.21.1",
     "nuxt-bugsnag": "^8.0.0",
     "playwright-core": "^1.52.0",
@@ -44,8 +46,11 @@
     "sass": "^1.79.3",
     "start-server-and-test": "^2.0.8",
     "supabase": "^2.78.1",
+    "tailwindcss": "^3.4.19",
     "tsx": "^4.21.0",
-    "typescript": "^5.6.2"
+    "typescript": "^5.6.2",
+    "unimport": "^6.0.2",
+    "vite": "^7.3.1"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1000.0",

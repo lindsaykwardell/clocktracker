@@ -970,13 +970,12 @@
 </template>
 
 <script setup lang="ts">
+import { grimoireDeathTooltips, roleArticle } from "~/utils/grimoireDeathTooltips";
 import {
     GameEndTrigger,
     GameEndTriggerCause,
     GameEndTriggerType,
     WinStatus_V2,
-    GrimoireEventType,
-    GrimoireEventCause,
 } from "~/composables/useGames";
 import {
     getEndTriggerSubtypeOptions,
@@ -1318,108 +1317,9 @@ const endTriggerSummary = computed(() => {
     }
 });
 
-const deathTooltipsForPage = computed(() => {
-    if (game.value.status !== Status.SUCCESS) return {};
-    const data = game.value.data;
-    const pageIndex = grimPage.value;
-    const page = data.grimoire?.[pageIndex];
-    if (!page) return {};
-
-    const getTokenByParticipant = (pIndex: number, participantId: string) => {
-        const p = data.grimoire?.[pIndex];
-        if (!p) return null;
-        return (
-            p.tokens.find(
-                (token) =>
-                    token.grimoire_participant_id === participantId,
-            ) || null
-        );
-    };
-
-    const tooltips: Record<number, string> = {};
-
-    const grimoireEventsByParticipant = new Map<string, { page: number; revival: boolean; event: typeof data.grimoire_events[number] }>();
-
-    data.grimoire_events
-        .filter((event) => event.grimoire_page <= pageIndex)
-        .forEach((event) => {
-            const isDeathTimelineEvent =
-                event.event_type === GrimoireEventType.NOT_RECORDED ||
-                event.event_type === GrimoireEventType.DEATH ||
-                event.event_type === GrimoireEventType.EXECUTION ||
-                event.event_type === GrimoireEventType.EXILE ||
-                event.event_type === GrimoireEventType.REVIVE;
-            if (!isDeathTimelineEvent) return;
-            const existing = grimoireEventsByParticipant.get(event.participant_id);
-            if (!existing || event.grimoire_page >= existing.page) {
-                grimoireEventsByParticipant.set(event.participant_id, {
-                    page: event.grimoire_page,
-                    revival: event.event_type === GrimoireEventType.REVIVE,
-                    event,
-                });
-            }
-        });
-
-    grimoireEventsByParticipant.forEach((entry, participantId) => {
-        if (entry.revival) return;
-        const event = entry.event;
-            const currentToken = getTokenByParticipant(pageIndex, participantId);
-            if (!currentToken) return;
-            const seat = currentToken.order;
-            const typeLabel =
-                event.event_type === GrimoireEventType.EXECUTION
-                    ? "Executed"
-                    : event.event_type === GrimoireEventType.EXILE
-                        ? "Exiled"
-                        : "Died";
-            const causeLabel =
-                event.cause === GrimoireEventCause.NOMINATION
-                    ? "nomination"
-                    : event.cause === GrimoireEventCause.CALL_FOR_EXILE
-                        ? "call for exile"
-                        : event.cause === GrimoireEventCause.ABILITY
-                        ? "ability"
-                        : null;
-
-            let byText = "";
-            if (event.by_participant_id) {
-                const byToken = getTokenByParticipant(
-                    event.grimoire_page,
-                    event.by_participant_id,
-                );
-                if (byToken) {
-                    const byRole = byToken.role?.name || "Unknown role";
-                    const byPlayer = byToken.player_name || "Unknown player";
-                    const byRoleLabel = `${roleArticle(byRole)}${byRole}`;
-                    if (causeLabel) {
-                        byText = ` of ${byRoleLabel} (${byPlayer})`;
-                    } else {
-                        byText = ` by ${byRoleLabel} (${byPlayer})`;
-                    }
-                }
-            }
-
-            if (event.cause === GrimoireEventCause.CALL_FOR_EXILE) {
-                // "Exiled, called for by the No Dashii (Sven)"
-                tooltips[seat] = byText
-                    ? `${typeLabel}, called for${byText.replace(/^ of /, " by ")}`
-                    : `${typeLabel}, called for`;
-            } else if (causeLabel) {
-                tooltips[seat] = `${typeLabel} by ${causeLabel}${byText}`;
-            } else {
-                tooltips[seat] = `${typeLabel}${byText}`;
-            }
-        });
-
-    return tooltips;
-});
-
-function roleArticle(name: string): "" | "the " {
-    const pluralRoles = ["Legion", "Lil' Monsta", "Riot"];
-    if (pluralRoles.includes(name)) return "";
-    if (name.startsWith("The ")) return "";
-    return "the ";
-}
+const deathTooltipsForPage = computed(() => game.value.status === Status.SUCCESS
+    ? grimoireDeathTooltips(game.value.data, grimPage.value)
+    : {});
 
 function isStorytellerAFriend(storyteller: string) {
     if (friends.isFriend(storyteller.replace("@", "") || "")) {
@@ -1724,74 +1624,6 @@ onMounted(() => {
     @apply text-sm text-stone-500;
 }
 
-.script-bg {
-    background-image: var(--bg-image-url);
-
-    &.is-trouble-brewing {
-        --bg-image-url: url("/img/scripts/trouble-brewing-bg.webp");
-    }
-
-    &.is-sects-and-violets {
-        --bg-image-url: url("/img/scripts/sects-and-violets-bg.webp");
-    }
-
-    &.is-bad-moon-rising {
-        --bg-image-url: url("/img/scripts/bad-moon-rising-bg.webp");
-    }
-
-    &.is-custom-script {
-        --bg-image-url: url("/img/scripts/custom-script-bg.webp");
-    }
-
-    &.is-unknown-script {
-        --bg-image-url: url("/img/scripts/unknown-script-bg.webp");
-    }
-}
-
-.winning-team {
-    position: absolute;
-    z-index: 1;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    transform: translate(-50%, -50%);
-    font-size: clamp(1.944rem, 1.7405rem + 0.9044vw, 2.4414rem);
-    font-family: "Times New Roman", serif;
-    font-weight: 500;
-    text-transform: uppercase;
-    text-align: center;
-    filter: drop-shadow(0 1px 0.25rem #000);
-    line-height: 0.8;
-    background: radial-gradient(
-        rgba(0, 0, 0, 0.5),
-        rgba(0, 0, 0, 0.2),
-        rgba(0, 0, 0, 0),
-        rgba(0, 0, 0, 0)
-    );
-    border-radius: 9999px;
-    padding: 20px;
-
-    &.evil {
-        --color-winner-start: #ee4a05;
-        --color-winner-end: #cc1a04;
-    }
-
-    &.good {
-        --color-winner-start: #4ec4ea;
-        --color-winner-end: #3186e4;
-    }
-
-    > span {
-        display: block;
-        font-size: clamp(2.3328rem, 1.5393rem + 3.5267vw, 4.2725rem);
-        background-image: linear-gradient(
-            0deg,
-            var(--color-winner-end),
-            var(--color-winner-start)
-        );
-        background-clip: text;
-        color: transparent;
-    }
-}
 </style>
 
 <style>

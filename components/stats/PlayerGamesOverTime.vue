@@ -39,12 +39,13 @@ dayjs.extend(timezone);
 const { scriptCategory } = useScripts();
 
 const props = defineProps<{
+  asOf?: string;
   games: GameRecord[];
   isMe?: boolean;
 }>();
 
 const months = Array.from({ length: 12 }, (_, i) =>
-  dayjs().subtract(i, "month")
+  dayjs(props.asOf).subtract(i, "month")
 ).reverse();
 
 const monthKeys = months.map((m) => m.format("YYYY-MM"));
