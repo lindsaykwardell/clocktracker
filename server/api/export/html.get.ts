@@ -16,6 +16,10 @@ export default defineEventHandler(async (event) => {
   if (!user)
     throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
 
+  const flags = await useFeatureFlags(user);
+  if (!flags.isEnabled("interactive-export"))
+    throw createError({ statusCode: 404, statusMessage: "Not Found" });
+
   const bundle = useStorage("assets:archive-viewer");
   const roleFields = {
     id: true,
@@ -26,7 +30,7 @@ export default defineEventHandler(async (event) => {
     token_url: true,
   } as const;
   const ownedGames = { user_id: user.id, deleted: false, waiting_for_confirmation: false };
-  const [script, css, ids, roles, scripts, settings, flags] = await Promise.all(
+  const [script, css, ids, roles, scripts, settings] = await Promise.all(
     [
       bundle.getItem<string>("viewer.js"),
       bundle.getItem<string>("viewer.css"),
@@ -56,7 +60,6 @@ export default defineEventHandler(async (event) => {
           role_stat_cards: { omit: { user_id: true, created_at: true } },
         },
       }),
-      useFeatureFlags(user),
     ],
   );
   if (!script || !css)
