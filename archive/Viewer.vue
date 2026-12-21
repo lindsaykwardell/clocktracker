@@ -262,7 +262,7 @@ const nav = [
         <template v-if="currentFriend.bio"><hr class="w-full" /><p class="w-full whitespace-pre-wrap break-words">{{ currentFriend.bio }}</p></template>
       </header>
       <h2>Shared games</h2>
-      <GameGrid v-if="sharedGames.length" :games="sharedGames.map(g => displayById.get(g.id)!)" />
+      <GameGrid v-if="sharedGames.length" :friend-username="currentFriend.username" :games="sharedGames.map(g => displayById.get(g.id)!)" />
       <p v-else class="text-center">No shared games in this archive.</p>
     </section>
     <section v-if="route === 'communities'" class="community-directory w-full lg:w-[800px] max-w-full m-auto flex flex-col items-stretch gap-4 p-4 lg:pb-8">

@@ -44,9 +44,9 @@ before(async () => {
   };
   const seats = Array.from({ length: 7 }, (_, order) => ({
     order,
-    role,
-    role_id: role.id,
-    alignment: role.initial_alignment,
+    role: order === 0 ? { ...role, id: "chef", name: "Chef", initial_alignment: "GOOD" } : role,
+    role_id: order === 0 ? "chef" : role.id,
+    alignment: order === 0 ? "GOOD" : role.initial_alignment,
     player_name: "Seat " + (order + 1),
     player_id: order === 0 ? "Jordan" : null,
     player: order === 0 ? {username: "Jordan", display_name: "Jay"} : null,
@@ -148,6 +148,8 @@ for (const engine of [chromium, webkit]) {
       await sidebar.getByRole("link", {name:"Friends"}).click();
       await page.getByRole("link", {name:/Jay.*@Jordan/}).click();
       await page.getByText("Game night regular").waitFor();
+      await page.locator(".library:visible").getByRole("img", {name:"Chef",exact:true}).waitFor();
+      await page.locator(".library:visible").getByRole("img", {name:"Loss",exact:true}).waitFor();
       assert.equal(await page.locator(".library:visible .script-bg").count(), 1);
       await page.locator(".library:visible .script-bg").click();
       await page.getByText("Literal </script> text", {exact:true}).waitFor();
