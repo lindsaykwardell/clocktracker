@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
-import { games, profile, statsRecords, type ArchiveGame } from "./context";
+import { friendLink, games, profile, statsRecords, type ArchiveGame } from "./context";
 import GameFilter from "./GameFilter.vue";
 import GameDetail from "./GameDetail.vue";
 import Achievements from "./Achievements.vue";
@@ -112,7 +112,7 @@ watchEffect(() => {
     setNavigation(byDate, "#games", "desc");
 });
 const friends = profile.friends ?? [];
-const friendLink = (username: string) => "#friend/" + encodeURIComponent(username);
+
 const currentFriend = computed(() => friends.find(f => friendLink(f.username) === "#" + route.value));
 const friendsSection = computed(() => route.value === "friends" || !!currentFriend.value);
 const sharedGames = computed(() => {

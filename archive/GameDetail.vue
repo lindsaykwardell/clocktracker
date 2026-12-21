@@ -10,7 +10,7 @@ import { grimoireDeathTooltips } from "../utils/grimoireDeathTooltips";
 import { useScripts } from "../composables/useScripts";
 import { statsRecords } from "./context";
 import { computed, ref } from "vue";
-import { images, profile, type ArchiveGame } from "./context";
+import { friendHref, images, profile, type ArchiveGame } from "./context";
 const props = defineProps<{ game: ArchiveGame }>();
 const storytellers = computed(() => {
   const names = [
@@ -189,7 +189,7 @@ const words = (value: string) => value.toLowerCase().replaceAll("_", " ");
               },
               {
                 [storytellers.length > 1 ? 'Storytellers' : 'Storyteller']:
-                  storytellers.join(', '),
+                  storytellers.length ? storytellers : null,
                 Players: game.player_count,
                 Travelers: game.traveler_count,
               },
@@ -208,14 +208,17 @@ const words = (value: string) => value.toLowerCase().replaceAll("_", " ");
               ><div v-if="value">
                 <dt>{{ key }}</dt>
                 <dd>
-                  <Avatar
+                  <span v-if="Array.isArray(value)">
+                    <template v-for="(name, i) in value" :key="name">{{ i ? ', ' : '' }}<NuxtLink :to="friendHref(name)" :class="{ underline: friendHref(name) }">{{ name }}</NuxtLink></template>
+                  </span>
+                  <template v-else><Avatar
                     v-if="
                       key === 'Community' && images.has(game.community_icon)
                     "
                     class="border-stone-800 flex-shrink" size="xs"
                     :value="images.get(game.community_icon)"
                     alt=""
-                  />{{ value }}
+                  />{{ value }}</template>
                 </dd>
               </div></template
             >
@@ -403,9 +406,7 @@ const words = (value: string) => value.toLowerCase().replaceAll("_", " ");
         <summary>Seat details</summary>
         <ol class="seats">
           <li v-for="t in page.tokens" :key="t.order">
-            <strong>{{
-              t.player?.display_name || t.player_name || "Unnamed seat"
-            }}</strong>
+            <strong><NuxtLink :to="friendHref(t.player?.username)" :class="{ underline: friendHref(t.player?.username) }">{{ t.player?.display_name || t.player_name || "Unnamed seat" }}</NuxtLink></strong>
             <p>
               <img
                 v-if="images.has(t.role?.token_url ?? '')"

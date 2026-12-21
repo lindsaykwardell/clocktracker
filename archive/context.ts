@@ -43,6 +43,11 @@ function readBlocks<T>(kind: string): T[] {
 }
 export const [profile] = readBlocks<Profile>("profile");
 profile.scripts.push(...readBlocks<Profile["scripts"][number]>("script"));
+export const friendLink = (username: string) => "#friend/" + encodeURIComponent(username);
+const friendLinks = new Map((profile.friends ?? []).map(f => [f.username.toLowerCase(), friendLink(f.username)]));
+export function friendHref(name?: string | null) {
+  return name ? friendLinks.get(name.trim().replace(/^@/, "").toLowerCase()) : undefined;
+}
 const scripts = new Map(profile.scripts.map((s) => [s.id, s]));
 export const games = readBlocks<ArchiveGame>("game").map((game) => {
   const script = game.script_id ? scripts.get(game.script_id) : null;

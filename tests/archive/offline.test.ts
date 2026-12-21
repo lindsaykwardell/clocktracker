@@ -48,6 +48,7 @@ before(async () => {
     role_id: role.id,
     alignment: role.initial_alignment,
     player_name: "Seat " + (order + 1),
+    player_id: order === 0 ? "Jordan" : null,
     player: order === 0 ? {username: "Jordan", display_name: "Jay"} : null,
     grimoire_participant_id: "seat-" + order,
     reminders: order ? [] : [{ reminder: "Marked", token_url: "" }],
@@ -61,7 +62,8 @@ before(async () => {
     location_type: "ONLINE",
     favorite: true,
     community_name: "Club & Co",
-    co_storytellers: [],
+    storyteller: "Guest",
+    co_storytellers: ["@jordan"],
     tags: [],
     notes: "Literal </script> text",
     image_urls: ["missing"],
@@ -107,6 +109,7 @@ before(async () => {
       dataBlock("game", {
         ...game,
         id: "other",
+        co_storytellers: [],
         script: "Other game",
         community_name: "Another club",
         favorite: false,
@@ -148,6 +151,12 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.locator(".library:visible .script-bg").count(), 1);
       await page.locator(".library:visible .script-bg").click();
       await page.getByText("Literal </script> text", {exact:true}).waitFor();
+      for (const link of [page.locator("#grimoire").getByRole("link", {name:"Jay", exact:true}), page.getByRole("link", {name:"@jordan", exact:true})]) {
+        await link.click();
+        await page.getByRole("heading", {name:"Jay"}).waitFor();
+        await page.goBack();
+      }
+      assert.equal(await page.getByRole("link", {name:"Guest",exact:true}).count(), 0);
       await page.goBack();
       await page.getByRole("heading", {name:"Jay"}).waitFor();
       await sidebar.getByRole("link", {name:"Friends"}).click();

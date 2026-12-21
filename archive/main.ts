@@ -7,6 +7,7 @@ import WinIcon from "../components/WinIcon.vue";
 import GameGrid from "./GameGrid.vue";
 import UserStatsSummary from "../components/UserStatsSummary.vue";
 import GameNavigationBarGame from "../components/GameNavigationBarGame.vue";
+import { friendHref } from "./context";
 import App from "./Viewer.vue";
 import List from "../components/List.vue";
 import IconUI from "../components/IconUI.vue";
@@ -37,6 +38,10 @@ app.component("NuxtLink", {
       }
       if (typeof props.to === "string" && props.to.startsWith("/community/"))
         return h("a", { href: "#" + props.to.slice(1) }, slots.default?.());
+      if (typeof props.to === "string" && props.to.startsWith("/@")) {
+        const href = friendHref(props.to.slice(2));
+        return href ? h("a", { href }, slots.default?.()) : h("span", slots.default?.());
+      }
       const path =
         typeof props.to === "string" &&
         props.to.match(/^\/(roles|scripts)\/([^/?#]+)$/);
