@@ -184,7 +184,7 @@ const nav = [
     <header
       v-if="!selected && !communitySection"
       class="profilebar"
-      :class="{ 'overview-header': route === 'profile' || libraryRoute }"
+      :class="{ 'overview-header': route === 'profile' || libraryRoute, 'profile-overview': route === 'profile' }"
     >
       <div class="profile-identity">
         <Avatar
@@ -212,12 +212,10 @@ const nav = [
         </div>
       </div>
       <small>Exported {{ profile.exported.slice(0, 10) }}</small>
-      <p
-        v-if="route === 'profile' && profile.bio"
-        class="w-full whitespace-pre-wrap break-words border-t pt-3"
-      >
-        {{ profile.bio }}
-      </p>
+      <template v-if="route === 'profile' && profile.bio">
+        <hr class="w-full" />
+        <p class="w-full whitespace-pre-wrap break-words text-center md:text-start">{{ profile.bio }}</p>
+      </template>
     </header>
     <UserProfile v-if="route === 'profile'" :player="{...profile, user_id: 'owner', display_name: profile.display_name || profile.username, avatar: images.get(profile.avatar || '') || null, pronouns: profile.pronouns || null, bio: profile.bio || '', location: profile.location || null}" />
     <section v-if="route === 'communities'" class="community-directory w-full lg:w-[800px] max-w-full m-auto flex flex-col items-stretch gap-4 p-4 lg:pb-8">

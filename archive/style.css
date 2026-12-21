@@ -283,3 +283,18 @@ dt {
 .content:has(.games-library:not([style*="display: none"])) {padding-inline:0}
 .content:has(.profile-games) .profilebar,
 .content:has(.games-library:not([style*="display: none"])) .profilebar {margin-inline:0}
+
+/* Match the content column and description spacing of the community header. */
+.profilebar.profile-overview {
+  @apply grid grid-cols-1 justify-items-center gap-4 px-8 py-4;
+  margin-inline: 0;
+}
+.profile-overview small { margin-inline-start: 0; }
+@media (min-width: 768px) {
+  .profilebar.profile-overview { grid-template-columns: minmax(0, 1fr) auto; }
+  .profile-overview .profile-identity { justify-self: start; }
+  .profile-overview :is(hr, p) { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .profilebar.profile-overview { padding-inline: calc(100% / 6); }
+}
