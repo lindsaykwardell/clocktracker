@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { friendLink, games, profile, statsRecords, type ArchiveGame } from "./context";
 import { friendGame } from "./friendGame";
 import GameFilter from "./GameFilter.vue";
@@ -15,6 +15,8 @@ import achievementsIcon from "../public/img/ui/soldier.webp";
 import statsIcon from "../public/img/ui/mathematician.webp";
 import sidebarGamesIcon from "../public/img/ui/bureaucrat.webp";
 
+import { useMediaQuery } from "@vueuse/core";
+import Button from "../components/Button.vue";
 import ThemeToggle from "../components/ThemeToggle.vue";
 import GameTable from "../components/GameOverviewList.vue";
 import UserProfile from "../components/UserProfile.vue";
@@ -174,6 +176,25 @@ function libraryLink(community: string) {
   return community ? "#games?" + new URLSearchParams({ community }) : "#games";
 }
 
+const mobile = useMediaQuery("(max-width: 800px)");
+const drawerOpen = ref(false);
+const collapsed = ref(false);
+try { collapsed.value = localStorage.getItem("archive.sidebar.closed") === "true"; } catch { /* Storage is optional for file URLs. */ }
+function toggleSidebar() {
+  if (mobile.value) {
+    drawerOpen.value = !drawerOpen.value;
+    if (drawerOpen.value) nextTick(() => document.querySelector<HTMLButtonElement>("#sidebar button")?.focus());
+  } else {
+    collapsed.value = !collapsed.value;
+    try { localStorage.setItem("archive.sidebar.closed", String(collapsed.value)); } catch { /* Keep the in-memory preference. */ }
+  }
+}
+watch([route, mobile], () => { drawerOpen.value = false; });
+function dismissDrawer() {
+  drawerOpen.value = false;
+  nextTick(() => document.getElementById("archive-sidebar-toggle")?.focus());
+}
+
 const dark = ref(matchMedia("(prefers-color-scheme: dark)").matches);
 function setTheme() {
   document.documentElement.classList.toggle("dark", dark.value);
@@ -191,28 +212,38 @@ const nav = [
 </script>
 <template>
   <WinIconSprite />
-  <aside class="rail">
-    <a href="#profile" class="brand"><img :src="logo" alt="" />ClockTracker</a>
-    <nav aria-label="Archive">
-      <a
-        v-for="[key, label, icon] in nav"
-        :href="'#' + key"
-        :aria-current="
-          (friendsSection ? 'friends' : communitySection ? 'communities' : selected || libraryRoute ? 'games' : route) === key
-            ? 'page'
-            : undefined
-        "
-        ><Avatar v-if="key === 'profile'" :value="icon" size="sidebar" alt="" /><img v-else :src="icon" alt="" />{{ label }}</a
-      >
-    </nav>
+  <div v-if="mobile && drawerOpen" id="overlay" class="fixed inset-0 z-30 bg-black/25" @click="dismissDrawer" />
+  <nav id="sidebar" aria-label="Archive" :class="{ closed: collapsed, 'mobile-open': drawerOpen }"
+    :inert="mobile && !drawerOpen" @keydown.esc="mobile && dismissDrawer()"
+    @click="($event.target as Element).closest('a') && (drawerOpen = false)">
+    <div class="logo">
+      <a href="#profile" aria-label="ClockTracker home"><img :src="logo" class="w-12" alt="" /><span class="logo-text rail-label">ClockTracker</span></a>
+      <Button v-if="mobile" icon="menu-open" iconSize="lg" display="icon-only" color="contrast" title="Close sidebar" class="ml-auto" @click="dismissDrawer">Close menu</Button>
+    </div>
+    <ul>
+      <li v-for="[key, label, icon] in nav" :key="key">
+        <a :href="'#' + key" :title="label" :aria-label="label"
+          :aria-current="(friendsSection ? 'friends' : communitySection ? 'communities' : selected || libraryRoute ? 'games' : route) === key ? 'page' : undefined">
+          <Avatar v-if="key === 'profile'" :value="icon" size="sidebar" alt="" /><img v-else :src="icon" class="w-6 h-6 md:w-8 md:h-8 object-contain" alt="" />
+          <span class="rail-label">{{ label }}</span>
+        </a>
+      </li>
+    </ul>
     <div class="rail-footer">
       <ThemeToggle :dark="dark" @click="dark = !dark; setTheme()" />
-      <small class="text-xs text-stone-600 dark:text-stone-400">
+      <small class="rail-label text-xs text-stone-600 dark:text-stone-400">
         Exported <time :datetime="profile.exported">{{ profile.exported.slice(0, 10) }}</time>
       </small>
     </div>
-  </aside>
-  <div class="min-w-0">
+  </nav>
+  <div class="min-w-0" :inert="mobile && drawerOpen">
+    <div class="archive-menu-control" :class="{ expanded: !mobile && !collapsed }">
+      <Button id="archive-sidebar-toggle" aria-controls="sidebar" :aria-expanded="mobile ? drawerOpen : !collapsed"
+        :icon="mobile ? 'menu' : 'menu-open'" iconSize="lg" display="icon-only" color="contrast"
+        :title="mobile || collapsed ? 'Expand sidebar' : 'Collapse sidebar'" @click="toggleSidebar">
+        {{ mobile || collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
+      </Button>
+    </div>
     <header
       v-if="!selected && !communitySection && !friendsSection"
       class="profilebar overview-header profile-overview"
