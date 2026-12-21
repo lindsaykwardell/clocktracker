@@ -30,7 +30,10 @@ body {
   #sidebar.closed .rail-label { display: none; }
 }
 .archive-menu-control {
-  @apply sticky top-0 z-20 w-fit;
+  @apply sticky top-0 z-20 h-0;
+}
+.archive-menu-control > button {
+  @apply absolute left-2 top-2;
 }
 .archive-menu-control.expanded svg { rotate: 180deg; }
 .content {
