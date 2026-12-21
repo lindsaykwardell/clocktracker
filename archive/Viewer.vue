@@ -206,11 +206,10 @@ const nav = [
       {{ dark ? "Light mode" : "Dark mode" }}
     </button>
   </aside>
-  <div class="content">
+  <div class="min-w-0">
     <header
       v-if="!selected && !communitySection && !friendsSection"
-      class="profilebar"
-      :class="{ 'overview-header': route === 'profile' || libraryRoute, 'profile-overview': route === 'profile' }"
+      class="profilebar overview-header profile-overview"
     >
       <div class="profile-identity">
         <Avatar
@@ -243,6 +242,7 @@ const nav = [
         <p class="w-full whitespace-pre-wrap break-words text-center md:text-start">{{ profile.bio }}</p>
       </template>
     </header>
+    <div class="content">
     <UserProfile v-if="route === 'profile'" :player="{...profile, user_id: 'owner', display_name: profile.display_name || profile.username, avatar: images.get(profile.avatar || '') || null, pronouns: profile.pronouns || null, bio: profile.bio || '', location: profile.location || null}" />
     <section v-if="route === 'friends'" class="w-full lg:max-w-[800px] mx-auto p-4">
       <h1>Friends</h1>
@@ -460,5 +460,6 @@ const nav = [
     >
       Page unavailable. <a href="#games">Return to games</a>
     </p>
+    </div>
   </div>
 </template>
