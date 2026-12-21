@@ -17,6 +17,7 @@ import UserProfile from "../components/UserProfile.vue";
 import GameNavigationBar from "../components/GameNavigationBar.vue";
 import { useGames, useGameNavigationList } from "./context";
 import { gameNavigationCharacter } from "../shared/gameNavigation";
+import friendsIcon from "../public/img/ui/eviltwin.webp";
 import communitiesIcon from "../public/img/ui/cultleader.webp";
 import CommunityCard from "../components/CommunityCard.vue";
 import GameGrid from "./GameGrid.vue";
@@ -110,6 +111,23 @@ watchEffect(() => {
   if (selected.value && !navigation.value?.games.some(g => g.id === selected.value!.id))
     setNavigation(byDate, "#games", "desc");
 });
+const friends = profile.friends ?? [];
+const friendLink = (username: string) => "#friend/" + encodeURIComponent(username);
+const currentFriend = computed(() => friends.find(f => friendLink(f.username) === "#" + route.value));
+const friendsSection = computed(() => route.value === "friends" || !!currentFriend.value);
+const sharedGames = computed(() => {
+  if (!currentFriend.value) return [];
+  const username = currentFriend.value.username.toLowerCase();
+  return byDate.filter(g =>
+    [g.storyteller, ...g.co_storytellers].some(name => name?.trim().replace(/^@/, "").toLowerCase() === username) ||
+    g.grimoire.some(page => page.tokens.some(t => t.player?.username.toLowerCase() === username))
+  );
+});
+function captureFriendNavigation(event: MouseEvent) {
+  if ((event.target as Element).closest('a[href^="#game/"]')) {
+    setNavigation(sharedGames.value, location.hash, "desc");
+  }
+}
 const memberships = profile.communities ?? [];
 const directory = memberships.map(c => {
   const records = games.filter(g => g.community_slug ? g.community_slug === c.slug : g.community_name.trim() === c.name.trim());
@@ -148,6 +166,7 @@ setTheme();
 const nav = [
   ["profile", "Profile", images.get(profile.avatar || "") || defaultAvatar],
   ["games", "Games", sidebarGamesIcon],
+  ["friends", "Friends", friendsIcon],
   ["communities", "Communities", communitiesIcon],
   ["stats", "Stats", statsIcon],
   ["achievements", "Achievements", achievementsIcon],
@@ -163,7 +182,7 @@ const nav = [
         v-for="[key, label, icon] in nav"
         :href="'#' + key"
         :aria-current="
-          (communitySection ? 'communities' : selected || libraryRoute ? 'games' : route) === key
+          (friendsSection ? 'friends' : communitySection ? 'communities' : selected || libraryRoute ? 'games' : route) === key
             ? 'page'
             : undefined
         "
@@ -182,7 +201,7 @@ const nav = [
   </aside>
   <div class="content">
     <header
-      v-if="!selected && !communitySection"
+      v-if="!selected && !communitySection && !friendsSection"
       class="profilebar"
       :class="{ 'overview-header': route === 'profile' || libraryRoute, 'profile-overview': route === 'profile' }"
     >
@@ -218,6 +237,34 @@ const nav = [
       </template>
     </header>
     <UserProfile v-if="route === 'profile'" :player="{...profile, user_id: 'owner', display_name: profile.display_name || profile.username, avatar: images.get(profile.avatar || '') || null, pronouns: profile.pronouns || null, bio: profile.bio || '', location: profile.location || null}" />
+    <section v-if="route === 'friends'" class="w-full lg:max-w-[800px] mx-auto p-4">
+      <h1>Friends</h1>
+      <ul class="flex flex-col gap-3">
+        <li v-for="friend in friends" :key="friend.username">
+          <a :href="friendLink(friend.username)" class="ct-card flex items-center gap-4 hover:border-purple-700">
+            <Avatar :value="images.get(friend.avatar) || defaultAvatar" size="sm" alt="" />
+            <span><strong class="block font-sorts text-xl">{{ friend.display_name || friend.username }}</strong>@{{ friend.username }}</span>
+          </a>
+        </li>
+      </ul>
+      <p v-if="!friends.length" class="text-center">No friends in this archive.</p>
+    </section>
+    <section v-if="currentFriend" @click.capture="captureFriendNavigation">
+      <header class="profilebar overview-header profile-overview">
+        <div class="profile-identity">
+          <Avatar :value="images.get(currentFriend.avatar) || defaultAvatar" class="profile-avatar" alt="" />
+          <div>
+            <h1 class="font-sorts">{{ currentFriend.display_name || currentFriend.username }}</h1>
+            <p>@{{ currentFriend.username }}<span v-if="currentFriend.pronouns"> · {{ currentFriend.pronouns }}</span></p>
+            <p v-if="currentFriend.location"><IconUI id="location" size="sm" /> {{ currentFriend.location }}</p>
+          </div>
+        </div>
+        <template v-if="currentFriend.bio"><hr class="w-full" /><p class="w-full whitespace-pre-wrap break-words">{{ currentFriend.bio }}</p></template>
+      </header>
+      <h2>Shared games</h2>
+      <GameGrid v-if="sharedGames.length" :games="sharedGames.map(g => displayById.get(g.id)!)" />
+      <p v-else class="text-center">No shared games in this archive.</p>
+    </section>
     <section v-if="route === 'communities'" class="community-directory w-full lg:w-[800px] max-w-full m-auto flex flex-col items-stretch gap-4 p-4 lg:pb-8">
       <h1 class="font-sorts text-center text-4xl lg:text-3xl">Communities</h1>
       <CommunityCard v-for="c in directory" :key="c.slug" :community="c">
@@ -401,6 +448,7 @@ const nav = [
       v-if="
         !drill &&
         !selected &&
+        !friendsSection &&
         !communitySection &&
         !libraryRoute &&
         !nav.some(([key]) => key === route)

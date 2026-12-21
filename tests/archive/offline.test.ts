@@ -38,6 +38,7 @@ before(async () => {
     charts: [],
     role_stat_cards: [],
     scripts: [],
+    friends: [{ username: "Jordan", display_name: "Jay", avatar: "", bio: "Game night regular" }, { username: "Seat1", display_name: "Seat 1", avatar: "" }],
     communities: [{ name: "Club & Co", slug: "club", icon: "", description: "Local club" }, { name: "New club", slug: "new", icon: "" }],
     generalCards: false,
   };
@@ -47,6 +48,7 @@ before(async () => {
     role_id: role.id,
     alignment: role.initial_alignment,
     player_name: "Seat " + (order + 1),
+    player: order === 0 ? {username: "Jordan", display_name: "Jay"} : null,
     grimoire_participant_id: "seat-" + order,
     reminders: order ? [] : [{ reminder: "Marked", token_url: "" }],
   }));
@@ -140,6 +142,17 @@ for (const engine of [chromium, webkit]) {
       await page.locator(".profile-games a.script-bg").first().click();
       await page.goBack();
       const sidebar = page.getByRole("navigation", {name:"Archive"});
+      await sidebar.getByRole("link", {name:"Friends"}).click();
+      await page.getByRole("link", {name:/Jay.*@Jordan/}).click();
+      await page.getByText("Game night regular").waitFor();
+      assert.equal(await page.locator(".library:visible .script-bg").count(), 1);
+      await page.locator(".library:visible .script-bg").click();
+      await page.getByText("Literal </script> text", {exact:true}).waitFor();
+      await page.goBack();
+      await page.getByRole("heading", {name:"Jay"}).waitFor();
+      await sidebar.getByRole("link", {name:"Friends"}).click();
+      await page.getByRole("link", {name:/Seat 1.*@Seat1/}).click();
+      await page.getByText("No shared games in this archive.").waitFor();
       await sidebar.getByRole("link", {name:"Communities"}).click();
       await page.getByRole("link", {name:"New club",exact:true}).click();
       await page.getByText("No games match!").waitFor();

@@ -8,7 +8,7 @@
         <h3 class="text-2xl">Export Game Data</h3>
         <div v-if="showHtmlExport" class="w-full text-left max-w-[80ch]">
           <p class="text-stone-500 dark:text-stone-400">
-            The HTML archive includes games, stats, and attached photos for offline viewing.
+            The HTML archive includes games, stats, friend profiles, and attached photos for offline viewing.
             Photos can make the download large. Anyone with the file can read your private game history.
           </p>
         </div>

@@ -23,6 +23,7 @@ type Profile = {
   pronouns?: string | null;
   location?: string | null;
   roles: Role[];
+  friends?: { username: string; display_name: string; avatar: string; pronouns?: string | null; bio?: string; location?: string | null }[];
   communities?: { name: string; slug: string; description?: string; location?: string; time_zone?: string; links?: string[]; icon: string }[];
   scripts: { id: number; roles: Role[]; name?: string; version?: string; author?: string; type?: string; description?: string; website?: string; json?: string | null }[];
   charts: import("../server/generated/prisma/client").Chart[];

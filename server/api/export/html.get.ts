@@ -55,6 +55,12 @@ export default defineEventHandler(async (event) => {
           communities: { where: { deleted: false }, select: {
             name: true, slug: true, description: true, icon: true, location: true, links: true, time_zone: true,
           } },
+          friend_of: {
+            select: { friend: { select: {
+              username: true, display_name: true, avatar: true, pronouns: true, bio: true, location: true,
+            } } },
+            orderBy: { friend: { display_name: "asc" } },
+          },
           favorites: { select: { game_id: true } },
           charts: { omit: { user_id: true } },
           role_stat_cards: { omit: { user_id: true, created_at: true } },
@@ -67,7 +73,7 @@ export default defineEventHandler(async (event) => {
       statusCode: 500,
       statusMessage: "Archive viewer unavailable",
     });
-  const { favorites, avatar, communities, ...preferences } = settings;
+  const { favorites, avatar, communities, friend_of, ...preferences } = settings;
   const favoriteIds = new Set(favorites.map((f) => f.game_id));
   const js = script.replace(/<\/script/gi, "<\\/script");
   const exported = new Date().toISOString();
@@ -81,6 +87,7 @@ export default defineEventHandler(async (event) => {
       exported,
       ...preferences,
       avatar: assets.register(avatar ?? ""),
+      friends: friend_of.map(({ friend }) => ({ ...friend, avatar: assets.register(friend.avatar ?? "") })),
       communities: communities.map(c => ({ ...c, icon: assets.register(c.icon) })),
       scripts: [],
       generalCards: flags.isEnabled("general-stat-cards"),
