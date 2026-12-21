@@ -405,6 +405,7 @@
 </template>
 
 <script setup lang="ts">
+import { eventTypeOptionLabel } from "~/utils/grimoireEventLabel";
 import {
   GameEndTrigger,
   type GameEndTriggerType,
@@ -855,24 +856,6 @@ function eventSummaryLabel(event: { event_type: GrimoireEventType | null }) {
   if (event.event_type === GrimoireEventType.POISONED) return "Poisoned";
   if (event.event_type === GrimoireEventType.OTHER) return "Marked";
   return "Died";
-}
-
-/**
- * Returns the display label for an event type select option.
- */
-function eventTypeOptionLabel(eventType: GrimoireEventType | null) {
-  if (eventType === GrimoireEventType.REVIVE) return "Revival";
-  if (eventType === GrimoireEventType.ROLE_CHANGE) return "Character switch";
-  if (eventType === GrimoireEventType.SEAT_CHANGE) return "Seat change";
-  if (eventType === GrimoireEventType.ALIGNMENT_CHANGE) return "Alignment switch";
-  if (eventType === GrimoireEventType.MAD) return "Madness";
-  if (eventType === GrimoireEventType.DRUNK) return "Drunk";
-  if (eventType === GrimoireEventType.POISONED) return "Poisoned";
-  if (eventType === GrimoireEventType.OTHER) return "Other";
-  if (eventType === GrimoireEventType.EXECUTION) return "Execution";
-  if (eventType === GrimoireEventType.EXILE) return "Exile";
-  if (eventType === GrimoireEventType.DEATH) return "Death";
-  return "Not recorded";
 }
 
 function roleNameWithArticle(roleName: string) {

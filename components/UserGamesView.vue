@@ -9,54 +9,8 @@
                  doesn't fit next to the sidebar on narrower screens. -->
             <div class="flex flex-col md:flex-row md:flex-wrap gap-3 items-center">
               <template v-if="!selectMultipleGames.enabled">
-                <label class="sr-only" for="select-sortby">Sort by</label>
-                <Input
-                  mode="select"
-                  id="select-sortby"
-                  v-model="sortBy"
-                  class="w-full md:w-auto rounded text-lg bg-stone-200 dark:bg-stone-600 border-0"
-                >
-                  <option value="date">Sort by Date</option>
-                  <option value="character">Sort by Character</option>
-                  <option value="alignment">Sort by Alignment</option>
-                  <option value="script">Sort by Script</option>
-                  <option value="location">Sort by Location</option>
-                  <option value="community_name">Sort by Community</option>
-                  <option value="players">Sort by Players</option>
-                  <option value="favorite">Sort by Favorite</option>
-                </Input>
-                <label class="sr-only" for="select-orderby">Order by</label>
-                <Input
-                  mode="select"
-                  id="select-orderby"
-                  v-model="orderBy"
-                  class="w-full md:w-auto rounded p-1 text-lg bg-stone-200 dark:bg-stone-600 border-0"
-                >
-                  <option value="asc">Ascending</option>
-                  <option value="desc">Descending</option>
-                </Input>
-                <div class="relative w-full md:w-auto">
-                  <Menu>
-                    <MenuButton class="relative w-full md:w-auto">
-                      <Button
-                        icon="filter"
-                        :count="activeFilters.length ? activeFilters.length : ''"
-                        countLabel="Active filters"
-                      >
-                        Filter Games
-                      </Button>
-                    </MenuButton>
-                    <transition
-                      enter-active-class="transition duration-100 ease-out"
-                      enter-from-class="transform scale-95 opacity-0"
-                      enter-to-class="transform scale-100 opacity-100"
-                      leave-active-class="transition duration-75 ease-out"
-                      leave-from-class="transform scale-100 opacity-100"
-                      leave-to-class="transform scale-95 opacity-0"
-                    >
-                      <MenuItems
-                        class="absolute top-[100%] left-0 md:right-0 md:left-auto lg:right-auto lg:left-0 z-20 bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 p-2 rounded shadow-md whitespace-nowrap flex flex-col gap-2 items-start w-full md:w-[355px]"
-                      >
+                <GameSortControls v-model:sort-by="sortBy" v-model:order-by="orderBy" />
+                <GameFilterMenu label="Filter Games" :count="activeFilters.length">
                         <MenuItem>
                           <div class="flex gap-2 items-center">
                             <span class="flex-shrink text-stone-800 dark:text-stone-200"
@@ -273,10 +227,7 @@
                             </select>
                           </label>
                         </MenuItem>
-                      </MenuItems>
-                    </transition>
-                  </Menu>
-                </div>
+                </GameFilterMenu>
               </template>
               <template v-else>
                 <div class="relative w-full md:w-auto">
@@ -616,7 +567,7 @@
 
 <script setup lang="ts">
 import naturalOrder from "natural-order";
-import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/vue";
+import { MenuItem } from "@headlessui/vue";
 import { GameEndTrigger, WinStatus_V2 } from "~/composables/useGames";
 import { useLocalStorage } from "@vueuse/core";
 import { gameNavigationCharacter } from "~/shared/gameNavigation";

@@ -1,0 +1,50 @@
+/*
+ * Games at the top of a profile: whole rows only. The game grid fits
+ * floor(width / 360px) tiles per row (260px below md), so the grid's own width
+ * says how many columns there are. Show one row from three columns up, three
+ * rows of two, two rows of one, and hide the rest. Used by UserProfile and
+ * ProfileSkeleton.
+ */
+.profile-games {
+    container-type: inline-size;
+}
+
+@media (max-width: 767.98px) {
+    @container (max-width: 519.98px) {
+        .profile-games > ul > li:nth-child(n + 3) { display: none; }
+    }
+    @container (min-width: 520px) {
+        .profile-games > ul > li:nth-child(n + 7) { display: none; }
+    }
+}
+
+@media (min-width: 768px) {
+    @container (max-width: 719.98px) {
+        .profile-games > ul > li:nth-child(n + 3) { display: none; }
+    }
+    @container (min-width: 720px) and (max-width: 1079.98px) {
+        .profile-games > ul > li:nth-child(n + 7) { display: none; }
+    }
+    @container (min-width: 1080px) and (max-width: 1439.98px) {
+        .profile-games > ul > li:nth-child(n + 4) { display: none; }
+    }
+    @container (min-width: 1440px) and (max-width: 1799.98px) {
+        .profile-games > ul > li:nth-child(n + 5) { display: none; }
+    }
+    @container (min-width: 1800px) and (max-width: 2159.98px) {
+        .profile-games > ul > li:nth-child(n + 6) { display: none; }
+    }
+    @container (min-width: 2160px) and (max-width: 2519.98px) {
+        .profile-games > ul > li:nth-child(n + 7) { display: none; }
+    }
+    @container (min-width: 2520px) and (max-width: 2879.98px) {
+        .profile-games > ul > li:nth-child(n + 8) { display: none; }
+    }
+    @container (min-width: 2880px) and (max-width: 3239.98px) {
+        .profile-games > ul > li:nth-child(n + 9) { display: none; }
+    }
+    @container (min-width: 3240px) {
+        .profile-games > ul > li:nth-child(n + 10) { display: none; }
+    }
+}
+

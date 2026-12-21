@@ -140,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import { isProfileStoryteller, mostPlayedRoleId } from "../shared/profileGameCounts";
 import { useRoleImage } from "~/composables/useRoleImage";
 const user = useUser();
 const games = useGames();
@@ -185,8 +186,7 @@ const gamesAsStoryteller = computed(() => {
 
   return allGames.value.data.filter(
     (game) =>
-      game.is_storyteller ||
-      game.co_storytellers.includes(props.player.username)
+      isProfileStoryteller(game, props.player.username)
   );
 });
 
@@ -195,44 +195,14 @@ const gamesAsPlayer = computed(() => {
 
   return allGames.value.data.filter(
     (game) =>
-      !(
-        game.is_storyteller ||
-        game.co_storytellers.includes(props.player.username)
-      )
+      !isProfileStoryteller(game, props.player.username)
   );
 });
 
 const mostCommonCharacter = computed(() => {
   if (allGames.value.status !== Status.SUCCESS) return undefined;
 
-  const characterCounts = gamesAsPlayer.value
-    .filter((game) => !game.ignore_for_stats)
-    .reduce((acc, game) => {
-      // Count each distinct playable role_id once per game to avoid double-counting swaps.
-      const roleIds = new Set(
-        game.player_characters
-          .filter(
-            (character) =>
-              character?.role_id &&
-              character.role?.type !== "FABLED" &&
-              character.role?.type !== "LORIC"
-          )
-          .map((character) => character.role_id as string)
-      );
-
-      for (const roleId of roleIds) {
-        acc[roleId] = (acc[roleId] || 0) + 1;
-      }
-      return acc;
-    }, {} as Record<string, number>);
-
-  const sortedCharacters = Object.entries(characterCounts).sort(
-    (a, b) => b[1] - a[1]
-  );
-
-  const role = roles.getRole(sortedCharacters?.[0]?.[0]);
-
-  return role;
+  return roles.getRole(mostPlayedRoleId(gamesAsPlayer.value));
 });
 
 const mostCommonCharacterImage = computed(() => {

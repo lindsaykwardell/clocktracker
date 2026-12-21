@@ -1,0 +1,254 @@
+@import "../assets/sidebar.css";
+@import "../assets/grimoire.css";
+@import "../assets/profile-games.css";
+@import "../assets/cards.css";
+@import "../assets/control-theme.css";
+@import "@fontsource/sorts-mill-goudy/latin-400.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Trade Gothic";
+  src: url("../public/fonts/tradegothic.ttf");
+}
+body {
+  @apply m-0 bg-stone-50 text-stone-900 dark:bg-stone-800 dark:text-stone-100 font-gothic;
+}
+#archive {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100vh;
+}
+#sidebar a[aria-current="page"] {
+  @apply bg-purple-200 dark:bg-purple-950 font-bold;
+}
+#sidebar .rail-footer {
+  @apply mt-auto flex items-center gap-2 border-t border-stone-300 pt-2 dark:border-stone-700;
+}
+@media (min-width: 801px) {
+  #sidebar.closed .rail-label { display: none; }
+}
+.archive-menu-control {
+  @apply sticky top-0 z-20 h-0;
+}
+.archive-menu-control > button {
+  @apply absolute left-2 top-2;
+}
+.archive-menu-control.expanded svg { rotate: 180deg; }
+.content {
+  min-width: 0;
+  padding: 0 clamp(1rem, 3vw, 3rem) 4rem;
+}
+.profilebar {
+  @apply flex flex-wrap justify-between items-center border-b border-stone-300 dark:border-stone-700 py-4 mb-6;
+}
+.content h1 {
+  @apply font-sorts text-4xl text-center my-5;
+}
+.content h2 {
+  @apply font-sorts text-2xl text-center my-4;
+}
+.content h3 {
+  @apply font-sorts;
+}
+.toolbar,
+.controls {
+  @apply flex flex-wrap items-center justify-center gap-3 my-3;
+}
+.controls label {
+  display: grid;
+}
+.toolbar label,
+.content section > label {
+  @apply inline-flex gap-2 items-center;
+}
+.toolbar button,
+.card button,
+.controls select,
+.toolbar select,
+.content section > label select,
+.toolbar input:not([type="checkbox"]) {
+  @apply rounded border border-stone-400 dark:border-stone-600 bg-stone-100 dark:bg-stone-700 px-2 py-1;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+summary,
+button {
+  cursor: pointer;
+}
+.detail {
+  max-width: 66rem;
+  margin: auto;
+}
+.detail > p {
+  text-align: center;
+}
+.detail dl,
+.detail .notes,
+.card,
+.seats li {
+  @apply rounded-lg border border-stone-300 dark:border-stone-700 bg-stone-200/50 dark:bg-stone-900/50 p-4;
+}
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1.1rem;
+  margin: 1rem 0;
+}
+dt {
+  font-weight: bold;
+}
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+  display: inline;
+}
+.seats,
+.achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.achievement-grid > h3 {
+  grid-column: 1/-1;
+  margin-top: 1rem;
+  font-size: 1.35rem;
+}
+.card {
+  @apply flex flex-col gap-2 items-center text-center;
+}
+.grimoire {
+  isolation: isolate;
+}
+.grimoire--night::after {
+  opacity: 0.4;
+}
+.grimoire--night::before {
+  opacity: 0.2;
+}
+.grimoire .overflow-scroll {
+  overflow: auto;
+  min-height: 18rem;
+}
+.thumbnail {
+  @apply w-full sm:w-48 md:w-64 md:h-64 object-cover shadow-lg;
+}
+.detail figure img {
+  max-width: 100%;
+  margin: auto;
+}
+@media (max-width: 800px) {
+  #archive {
+    display: block;
+  }
+  .profilebar {
+    margin-bottom: 0.5rem;
+  }
+  .content {
+    padding-inline: 0.75rem;
+  }
+}
+.profilebar {
+  @apply justify-start gap-4 bg-stone-200 dark:bg-stone-950 shadow-lg;
+  margin-inline: calc(-1 * clamp(1rem, 3vw, 3rem));
+  padding-inline: clamp(1rem, 5vw, 5rem);
+}
+.profilebar strong {
+  @apply font-sorts text-3xl;
+}
+.profile-avatar {
+  @apply w-20 h-20 rounded-full shadow-lg object-cover border-2;
+}
+.counts {
+  @apply flex gap-2 items-center;
+}
+.counts img {
+  width: 2rem;
+}
+@media (max-width: 800px) {
+  .profilebar {
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+  }
+  .profile-avatar {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+.stats-tools {
+  @apply flex flex-wrap items-start justify-between gap-3 my-4;
+}
+.stats-tools .toolbar {
+  margin: 0;
+}
+
+.game-heading {@apply flex flex-wrap justify-center items-center gap-5 my-5}
+.game-heading h1 {text-align:start;margin:0}
+.history-line {@apply flex flex-wrap items-center gap-1 font-sorts text-2xl font-bold}
+.role-summary {@apply flex flex-col items-center gap-3 max-w-xl mx-auto mb-6 text-center}
+
+.detail .game-heading {@apply flex-col md:flex-row justify-start text-center md:text-left my-0 gap-4}
+.detail .game-heading h1 {@apply text-3xl text-center md:text-left}
+.detail .history-line {@apply justify-center md:justify-start}
+.detail dl {border:0;background:transparent;padding:0}
+
+.detail h2.notes-heading {@apply text-center md:text-left}
+.detail .notes {@apply bg-stone-100 dark:bg-stone-900 shadow-lg rounded-none border-0}
+
+.content:has(.detail) {padding-inline:0}
+.detail {@apply w-full lg:w-4/5;max-width:none}
+.detail .game-heading {@apply flex-nowrap}
+.game-heading > div:last-child {min-width:0}
+.detail header + dl {@apply border-t border-stone-300 pt-4 mt-4}
+
+.archive-metadata {@apply border-t border-stone-300 mt-4 pt-4 flex flex-col gap-4}
+.detail .archive-metadata dl {@apply flex flex-wrap justify-center md:justify-start gap-4 md:gap-8 p-0 m-0}
+.detail .archive-metadata dl:empty {display:none}
+.archive-metadata dl > div, .archive-metadata dd {@apply flex items-center gap-3}
+.archive-metadata dt {@apply text-sm font-normal text-stone-600 dark:text-stone-400}
+
+.archive-photo {@apply rounded p-4 bg-stone-100 dark:bg-stone-900 dark:text-white text-center;max-height:95dvh;max-width:95vw}
+.archive-photo::backdrop {background:rgb(0 0 0 / .75)}
+.archive-photo img {object-fit:contain;max-height:80dvh}
+.archive-photo button {@apply mt-3 px-3 py-1 rounded border}
+
+.detail h2.notes-heading {@apply my-0}
+
+.content h2.overview-label {@apply text-xs uppercase text-left font-gothic mt-0 mb-1}
+
+.profile-identity {@apply flex items-center gap-4}
+.overview-header {@apply relative flex-col items-start pb-0; padding-inline: max(1rem, 16.67%);}
+.overview-header .profile-avatar {@apply w-28 h-28 md:w-40 md:h-40}
+.overview-header .counts {@apply mt-2}
+@media(max-width:767px) {
+  .overview-header {@apply items-center text-center px-4}
+  .overview-header .profile-identity {@apply flex-col}
+  .overview-header .counts {@apply justify-center}
+}
+
+.content:has(.profile-games),
+.content:has(.games-library:not([style*="display: none"])) {padding-inline:0}
+.content:has(.profile-games) .profilebar,
+.content:has(.games-library:not([style*="display: none"])) .profilebar {margin-inline:0}
+
+/* Match the content column and description spacing of the community header. */
+.profilebar.profile-overview {
+  @apply grid grid-cols-1 justify-items-center gap-4 px-8 py-4;
+  margin-inline: 0;
+}
+@media (min-width: 768px) {
+  .profile-overview .profile-identity { justify-self: start; }
+}
+@media (min-width: 1024px) {
+  .profilebar.profile-overview { padding-inline: calc(100% / 6); }
+}

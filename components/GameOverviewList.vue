@@ -74,10 +74,10 @@
           >
             <Token
               v-if="
-                gamesStore.getLastCharater(game.id).name ||
-                gamesStore.getLastCharater(game.id).alignment !== 'NEUTRAL'
+                characterForGame(game.id).name ||
+                characterForGame(game.id).alignment !== 'NEUTRAL'
               "
-              :character="gamesStore.getLastCharater(game.id)"
+              :character="characterForGame(game.id)"
               size="sm"
               alignmentArt
             />
@@ -175,12 +175,12 @@
                 :to="`/game/${game.id}/edit`"
                 class="bg-white dark:text-white dark:bg-black hover:bg-purple-600 transition-colors duration-250 ease-in-out z-10 hidden md:flex"
                 :title="`Edit game - ${
-                  game.script && gamesStore.getLastCharater(game.id)?.name
+                  game.script && characterForGame(game.id)?.name
                     ? `${game.script} as ${
-                        gamesStore.getLastCharater(game.id).name
+                        characterForGame(game.id).name
                       }`
                     : game.script ||
-                      gamesStore.getLastCharater(game.id)?.name ||
+                      characterForGame(game.id)?.name ||
                       ''
                 }, played on ${formatDate(game.date)}`"
                 size="xs-sm"
@@ -200,12 +200,12 @@
                   target="_blank"
                   class="z-10 hidden md:inline-flex"
                   :title="`View this game on BoardGameGeek - ${
-                    game.script && gamesStore.getLastCharater(game.id)?.name
+                    game.script && characterForGame(game.id)?.name
                       ? `${game.script} as ${
-                          gamesStore.getLastCharater(game.id).name
+                          characterForGame(game.id).name
                         }`
                       : game.script ||
-                        gamesStore.getLastCharater(game.id)?.name ||
+                        characterForGame(game.id)?.name ||
                         ''
                   }, played on ${formatDate(game.date)}`"
                   size="xs-sm"
@@ -230,12 +230,12 @@
                 :to="getGameLink(game)"
                 class="bg-white dark:text-white dark:bg-black hover:bg-purple-600 transition-colors duration-250 ease-in-out game-link"
                 :title="`View game - ${
-                  game.script && gamesStore.getLastCharater(game.id)?.name
+                  game.script && characterForGame(game.id)?.name
                     ? `${game.script} as ${
-                        gamesStore.getLastCharater(game.id).name
+                        characterForGame(game.id).name
                       }`
                     : game.script ||
-                      gamesStore.getLastCharater(game.id)?.name ||
+                      characterForGame(game.id)?.name ||
                       ''
                 }, played on ${formatDate(game.date)}`"
                 size="xs-sm"
@@ -255,6 +255,7 @@
 </template>
 
 <script setup lang="ts">
+import Button from "./Button.vue";
 import { gameResult } from "~/composables/useGames";
 
 const gamesStore = useGames();
@@ -267,6 +268,7 @@ const user = useUser();
 
 const props = withDefaults(
   defineProps<{
+    characterFor?: typeof gamesStore.getLastCharater;
     games: GameRecord[];
     onClick?: (game: GameRecord) => void;
     showCommunityCard?: boolean;
@@ -277,6 +279,8 @@ const props = withDefaults(
     readonly: false,
   }
 );
+
+const characterForGame = (id: string) => (props.characterFor ?? gamesStore.getLastCharater)(id);
 
 function formatDate(date: Date) {
   return new Intl.DateTimeFormat(navigator.language, {

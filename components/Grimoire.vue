@@ -2,6 +2,7 @@
   <div
     id="grimoire"
     class="container m-auto"
+    :class="{ 'sparse-board': orderedTokens.length < 4 }"
     :style="`--m: ${orderedTokens.length}`"
   >
     <div v-for="(token, index) in orderedTokens" :style="`--i: ${index}`">
@@ -174,13 +175,13 @@
     </div>
   </div>
   <TokenDialog
-    v-if="availableRoles"
+    v-if="!props.readonly && availableRoles"
     v-model:visible="showRoleSelectionDialog"
     :availableRoles="availableRoles as any"
     @selectRole="selectRoleForToken"
   />
   <ReminderDialog
-    v-if="reminders.length > 0"
+    v-if="!props.readonly && reminders.length > 0"
     v-model:visible="showReminderDialog"
     :reminders="reminders"
     :inPlayRoleIds="reminderDialogInPlayRoleIds"
@@ -188,6 +189,7 @@
     @selectReminder="selectReminder"
   />
   <ShroudReminderDialog
+    v-if="!props.readonly"
     v-model:visible="showShroudDialog"
     :mode="shroudPrompt?.mode ?? 'death'"
     :playerName="shroudPrompt?.token.player_name ?? ''"
@@ -565,6 +567,7 @@ function selectRoleForToken(role: {
 }
 
 function toggleAlignment(token: Token) {
+  if (props.readonly) return;
   switch (token.alignment) {
     case "GOOD":
       token.alignment = "EVIL";
@@ -922,6 +925,11 @@ onMounted(() => {
   @media (max-width: 768px) {
     --d: 5rem;
   }
+}
+
+.container.sparse-board {
+  --r: 5rem;
+  --s: 19rem;
 }
 
 .container div.token-seat {

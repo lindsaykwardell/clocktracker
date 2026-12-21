@@ -5,6 +5,8 @@ import type {
   Token,
   ReminderToken,
   GrimoireEvent,
+  DemonBluff,
+  Fabled,
 } from "~/server/generated/prisma/client";
 import { PrivacySetting } from "~/server/generated/prisma/client";
 import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
@@ -19,6 +21,8 @@ export type FullCharacter = Character & {
 };
 
 export type GameRecord = Game & {
+  demon_bluffs: (DemonBluff & { role?: { token_url: string; type: string } | null })[];
+  fabled: (Fabled & { role?: { token_url: string; type: string } | null })[];
   player_characters: FullCharacter[];
   grimoire_events: GrimoireEvent[];
   user: {
@@ -40,7 +44,7 @@ export type GameRecord = Game & {
         name: string;
       };
       related_role?: { token_url: string };
-      reminders?: ReminderToken[];
+      reminders?: (ReminderToken & { role_reminder?: { type: string } | null })[];
       player?: {
         username: string;
         display_name: string;
@@ -63,6 +67,7 @@ export type GameRecord = Game & {
     script_id: string;
     is_custom_script: boolean;
     logo: string | null;
+    background?: string | null;
   };
 };
 

@@ -27,6 +27,8 @@
       </p>
 
       <section class="ct-card__tags">
+        <slot name="counts">
+        <template v-if="community._count">
         <div>
           <Badge color="games" size="sm">
             {{ community._count.members }} 
@@ -45,6 +47,8 @@
           </Badge>
           Post{{ community._count.posts === 1 ? "" : "s" }}
         </div>
+        </template>
+        </slot>
       </section>
     </div>
   </div>
@@ -53,13 +57,13 @@
 <script setup lang="ts">
 defineProps<{
   community: {
-    id: number;
+    id?: number;
     name: string;
     slug: string;
     description: string;
     icon: string | null;
     location: string | null;
-    _count: {
+    _count?: {
       members: number;
       admins: number;
       posts: number;

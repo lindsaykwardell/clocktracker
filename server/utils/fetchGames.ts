@@ -1,5 +1,5 @@
 import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
-import { PrivacySetting } from "~/server/generated/prisma/client";
+import { PrivacySetting, type Prisma } from "~/server/generated/prisma/client";
 import { anonymizeGame, type GameRecord } from "~/server/utils/anonymizeGame";
 import { prisma } from "./prisma";
 import { hasPermission } from "./permissions";
@@ -376,13 +376,49 @@ export async function fetchGame(
         ],
       };
 
-  const game = await prisma.game.findUnique({
+  const [game] = await loadGameDetails({
+    id,
+    user_id: my_game ? me?.id || "" : undefined,
+    deleted: false,
+    ...privacyFilter,
+  });
+
+  if (!game) {
+    throw createError({
+      status: 404,
+      statusMessage: "Not Found",
+    });
+  }
+
+  const isFriend = !!(await prisma.friend.findFirst({
     where: {
-      id,
-      user_id: my_game ? me?.id || "" : undefined,
-      deleted: false,
-      ...privacyFilter,
+      OR: [
+        {
+          user_id: game.user_id,
+          friend_id: me?.id || "",
+        },
+        {
+          user_id: me?.id || "",
+          friend_id: game.user_id,
+        },
+      ],
     },
+  }));
+
+  return anonymizeGame(game as GameRecord, me, isFriend || canViewPrivate);
+}
+
+export async function fetchArchiveGames(ids: string[], owner: User) {
+  const games = await loadGameDetails({
+    id: { in: ids }, user_id: owner.id, deleted: false, waiting_for_confirmation: false,
+  });
+  return Promise.all(games.map(game => anonymizeGame(game as GameRecord, owner, false)));
+}
+
+function loadGameDetails(where: Prisma.GameWhereInput) {
+  return prisma.game.findMany({
+    where,
+    orderBy: [{ date: "desc" }, { created_at: "desc" }, { id: "desc" }],
     include: {
       ls_game: {
         select: {
@@ -504,28 +540,4 @@ export async function fetchGame(
       },
     },
   });
-
-  if (!game) {
-    throw createError({
-      status: 404,
-      statusMessage: "Not Found",
-    });
-  }
-
-  const isFriend = !!(await prisma.friend.findFirst({
-    where: {
-      OR: [
-        {
-          user_id: game.user_id,
-          friend_id: me?.id || "",
-        },
-        {
-          user_id: me?.id || "",
-          friend_id: game.user_id,
-        },
-      ],
-    },
-  }));
-
-  return anonymizeGame(game as GameRecord, me, isFriend || canViewPrivate);
 }
