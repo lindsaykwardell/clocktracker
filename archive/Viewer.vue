@@ -223,8 +223,8 @@ const nav = [
             @{{ profile.username
             }}<span v-if="profile.pronouns"> - {{ profile.pronouns }}</span>
           </div>
-          <div v-if="profile.location" class="flex items-center gap-1">
-            <IconUI id="location" size="sm" />{{ profile.location }}
+          <div v-if="profile.location" class="mt-2 flex items-center justify-center gap-2 md:justify-start md:text-lg dark:text-stone-400">
+            <IconUI id="location" /><span class="sr-only">Location: </span><span>{{ profile.location }}</span>
           </div>
           <div class="counts">
             <img :src="gamesIcon" alt="Player games" />{{
@@ -237,6 +237,16 @@ const nav = [
         </div>
       </div>
       <small>Exported {{ profile.exported.slice(0, 10) }}</small>
+      <div v-if="route === 'profile' && memberships.length" class="col-span-full flex flex-col gap-1 md:justify-self-start">
+        <h2 class="text-xs text-stone-600 dark:text-stone-400 text-center md:text-start uppercase">Communities</h2>
+        <ul class="flex flex-wrap gap-[0.125rem]">
+          <li v-for="community in memberships" :key="community.slug">
+            <a :href="`#community/${community.slug}`" :title="community.name">
+              <Avatar :value="images.get(community.icon) || defaultAvatar" size="xs" class="flex-shrink bg-stone-300 dark:bg-stone-950" :alt="community.name" />
+            </a>
+          </li>
+        </ul>
+      </div>
       <template v-if="route === 'profile' && profile.bio">
         <hr class="w-full" />
         <p class="w-full whitespace-pre-wrap break-words text-center md:text-start">{{ profile.bio }}</p>
