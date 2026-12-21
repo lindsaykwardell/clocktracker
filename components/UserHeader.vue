@@ -140,7 +140,7 @@
 </template>
 
 <script setup lang="ts">
-import { isProfileStoryteller, mostPlayedRoleId } from "../shared/profileGameCounts";
+import { isProfileStoryteller, mostPlayedRoleId } from "~/shared/profileGameCounts";
 import { useRoleImage } from "~/composables/useRoleImage";
 const user = useUser();
 const games = useGames();
