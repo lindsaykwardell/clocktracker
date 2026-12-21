@@ -162,9 +162,6 @@ dt {
   margin-inline: calc(-1 * clamp(1rem, 3vw, 3rem));
   padding-inline: clamp(1rem, 5vw, 5rem);
 }
-.profilebar strong {
-  @apply font-sorts text-3xl;
-}
 .profile-avatar {
   @apply w-20 h-20 rounded-full shadow-lg object-cover border-2;
 }

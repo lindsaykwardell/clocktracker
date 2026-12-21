@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from "vue
 import { friendLink, games, profile, statsRecords, type ArchiveGame } from "./context";
 import { friendGame } from "./friendGame";
 import GameFilter from "./GameFilter.vue";
+import ArchiveProfileHeader from "./ArchiveProfileHeader.vue";
 import GameDetail from "./GameDetail.vue";
 import Achievements from "./Achievements.vue";
 import defaultAvatar from "../public/img/default.png";
@@ -244,25 +245,12 @@ const nav = [
         {{ mobile || collapsed ? 'Expand sidebar' : 'Collapse sidebar' }}
       </Button>
     </div>
-    <header
-      v-if="!selected && !communitySection && !friendsSection"
-      class="profilebar overview-header profile-overview"
+    <ArchiveProfileHeader
+      v-if="currentFriend || (!selected && !communitySection && !friendsSection)"
+      :profile="currentFriend || profile"
+      :show-bio="!!currentFriend || route === 'profile'"
     >
-      <div class="profile-identity">
-        <Avatar
-          class="profile-avatar"
-          :value="images.get(profile.avatar || '') || defaultAvatar"
-          alt=""
-        />
-        <div>
-          <strong>{{ profile.display_name || profile.username }}</strong>
-          <div>
-            @{{ profile.username
-            }}<span v-if="profile.pronouns"> - {{ profile.pronouns }}</span>
-          </div>
-          <div v-if="profile.location" class="mt-2 flex items-center justify-center gap-2 md:justify-start md:text-lg dark:text-stone-400">
-            <IconUI id="location" /><span class="sr-only">Location: </span><span>{{ profile.location }}</span>
-          </div>
+      <template v-if="!currentFriend" #counts>
           <div class="counts">
             <div v-if="storytellerCount" class="flex items-center gap-1" :title="`Storyteller in ${storytellerCount} games`">
               <img :src="dark ? invertedStorytellerIcon : storytellerIcon" alt="Games as storyteller" />{{ storytellerCount }}
@@ -271,8 +259,7 @@ const nav = [
               <img :src="playerIcon" alt="Games as player" />{{ playerGames.length }}
             </div>
           </div>
-        </div>
-      </div>
+      </template>
       <div v-if="route === 'profile' && memberships.length" class="col-span-full flex flex-col gap-1 md:justify-self-start">
         <h2 class="text-xs text-stone-600 dark:text-stone-400 text-center md:text-start uppercase">Communities</h2>
         <ul class="flex flex-wrap gap-[0.125rem]">
@@ -283,11 +270,7 @@ const nav = [
           </li>
         </ul>
       </div>
-      <template v-if="route === 'profile' && profile.bio">
-        <hr class="w-full" />
-        <p class="w-full whitespace-pre-wrap break-words text-center md:text-start">{{ profile.bio }}</p>
-      </template>
-    </header>
+    </ArchiveProfileHeader>
     <div class="content">
     <UserProfile v-if="route === 'profile'" :player="{...profile, user_id: 'owner', display_name: profile.display_name || profile.username, avatar: images.get(profile.avatar || '') || null, pronouns: profile.pronouns || null, bio: profile.bio || '', location: profile.location || null}" />
     <section v-if="route === 'friends'" class="w-full lg:max-w-[800px] mx-auto p-4">
@@ -301,19 +284,6 @@ const nav = [
         </li>
       </ul>
       <p v-if="!friends.length" class="text-center">No friends in this archive.</p>
-    </section>
-    <section v-if="currentFriend">
-      <header class="profilebar overview-header profile-overview">
-        <div class="profile-identity">
-          <Avatar :value="images.get(currentFriend.avatar) || defaultAvatar" class="profile-avatar" alt="" />
-          <div>
-            <h1 class="font-sorts">{{ currentFriend.display_name || currentFriend.username }}</h1>
-            <p>@{{ currentFriend.username }}<span v-if="currentFriend.pronouns"> · {{ currentFriend.pronouns }}</span></p>
-            <p v-if="currentFriend.location"><IconUI id="location" size="sm" /> {{ currentFriend.location }}</p>
-          </div>
-        </div>
-        <template v-if="currentFriend.bio"><hr class="w-full" /><p class="w-full whitespace-pre-wrap break-words">{{ currentFriend.bio }}</p></template>
-      </header>
     </section>
     <section v-if="route === 'communities'" class="community-directory w-full lg:w-[800px] max-w-full m-auto flex flex-col items-stretch gap-4 p-4 lg:pb-8">
       <h1 class="font-sorts text-center text-4xl lg:text-3xl">Communities</h1>
