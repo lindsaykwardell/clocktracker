@@ -208,10 +208,10 @@ dt {
   @apply w-20 h-20 rounded-full shadow-lg object-cover border-2;
 }
 .counts {
-  @apply flex gap-1 items-center;
+  @apply flex gap-2 items-center;
 }
 .counts img {
-  width: 1.75rem;
+  width: 2rem;
 }
 .profilebar small {
   margin-left: auto;

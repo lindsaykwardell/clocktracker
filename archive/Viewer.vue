@@ -8,7 +8,9 @@ import Achievements from "./Achievements.vue";
 import defaultAvatar from "../public/img/default.png";
 import storytellerIcon from "../public/img/role/48x48/storyteller.webp";
 import logo from "../public/logo-ct-sm.png";
-import gamesIcon from "../public/img/role/80x80/washerwoman.webp";
+import invertedStorytellerIcon from "../public/img/role/48x48/storyteller_inv.webp";
+import amnesiacIcon from "../public/img/role/48x48/amnesiac.webp";
+import { isProfileStoryteller, mostPlayedRoleId } from "../shared/profileGameCounts";
 import achievementsIcon from "../public/img/ui/soldier.webp";
 import statsIcon from "../public/img/ui/mathematician.webp";
 import sidebarGamesIcon from "../public/img/ui/bureaucrat.webp";
@@ -28,6 +30,12 @@ import WinIconSprite from "../components/WinIconSprite.vue";
 import SegmentedControl from "../components/SegmentedControl.vue";
 import StatsBreakdown from "../components/StatsBreakdown.vue";
 import CustomChart from "../components/Chart.vue";
+
+const playerGames = games.filter(game => !isProfileStoryteller(game, profile.username));
+const storytellerCount = games.length - playerGames.length;
+const favoriteRoleId = mostPlayedRoleId(playerGames);
+const favoriteRole = profile.roles.find(role => role.id === favoriteRoleId);
+const playerIcon = images.get(favoriteRole?.token_url || "") || amnesiacIcon;
 
 const route = ref(location.hash.slice(1) || "profile");
 const update = () => {
@@ -227,12 +235,12 @@ const nav = [
             <IconUI id="location" /><span class="sr-only">Location: </span><span>{{ profile.location }}</span>
           </div>
           <div class="counts">
-            <img :src="gamesIcon" alt="Player games" />{{
-              games.filter((g) => !g.is_storyteller).length
-            }}
-            <img :src="storytellerIcon" alt="Storyteller games" />{{
-              games.filter((g) => g.is_storyteller).length
-            }}
+            <div v-if="storytellerCount" class="flex items-center gap-1" :title="`Storyteller in ${storytellerCount} games`">
+              <img :src="dark ? invertedStorytellerIcon : storytellerIcon" alt="Games as storyteller" />{{ storytellerCount }}
+            </div>
+            <div v-if="playerGames.length" class="flex items-center gap-1" :title="`Player in ${playerGames.length} games (Most played: ${favoriteRole?.name || ''})`">
+              <img :src="playerIcon" alt="Games as player" />{{ playerGames.length }}
+            </div>
           </div>
         </div>
       </div>
