@@ -15,6 +15,7 @@ import achievementsIcon from "../public/img/ui/soldier.webp";
 import statsIcon from "../public/img/ui/mathematician.webp";
 import sidebarGamesIcon from "../public/img/ui/bureaucrat.webp";
 
+import ThemeToggle from "../components/ThemeToggle.vue";
 import GameTable from "../components/GameOverviewList.vue";
 import UserProfile from "../components/UserProfile.vue";
 import GameNavigationBar from "../components/GameNavigationBar.vue";
@@ -204,15 +205,11 @@ const nav = [
         ><Avatar v-if="key === 'profile'" :value="icon" size="sidebar" alt="" /><img v-else :src="icon" alt="" />{{ label }}</a
       >
     </nav>
-    <button
+    <ThemeToggle
       class="theme"
-      @click="
-        dark = !dark;
-        setTheme();
-      "
-    >
-      {{ dark ? "Light mode" : "Dark mode" }}
-    </button>
+      :dark="dark"
+      @click="dark = !dark; setTheme()"
+    />
   </aside>
   <div class="min-w-0">
     <header

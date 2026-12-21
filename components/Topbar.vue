@@ -54,19 +54,7 @@
     </div>
     <div v-if="!expandSearchBar" class="hidden md:block md:flex-grow" />
     <div class="min-w-[40px]">
-      <Button
-        v-if="dark !== null"
-        id="theme-toggle"
-        @click="toggleTheme"
-        :icon="dark ? 'sun' : 'moon'"
-        :active="dark"
-        iconSize="lg"
-        display="icon-only"
-        :title="`Switch to ${dark ? 'light theme' : 'dark'} theme`"
-        color="contrast"
-      >
-        Switch theme
-      </Button> 
+      <ThemeToggle v-if="dark !== null" :dark="dark" @click="toggleTheme" />
     </div>
   </div>
 </template>
