@@ -288,7 +288,6 @@ const nav = [
         </div>
         <hr class="w-full" />
         <p v-if="currentCommunity.description" class="whitespace-pre-wrap w-full text-center md:text-start">{{ currentCommunity.description }}</p>
-        <div class="w-full font-semibold">Games</div>
       </div>
     </header>
     <section v-show="libraryRoute || currentCommunity || currentFriend" class="games-library flex flex-col gap-4" @click.capture="captureNavigation">
