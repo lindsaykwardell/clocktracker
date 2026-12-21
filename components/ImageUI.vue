@@ -13,7 +13,10 @@ const props = defineProps<{
 
 const { public: { assetVersion } } = useRuntimeConfig();
 
+const archiveImages = inject<Record<string, string> | null>("archiveUiImages", null);
+
 const imageUrl = computed(() => {
+  if (archiveImages) return archiveImages[props.image];
   const base = `/img/ui/${props.image}.webp`;
   if (!assetVersion) {
     return base;

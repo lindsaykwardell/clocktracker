@@ -35,6 +35,7 @@ export function useRoleImage() {
     alignmentSuffix,
     sizeAdjustedUrl: (source?: string) => {
       if (!source) return undefined;
+      if (/^data:image\/(png|webp|jpeg|gif);base64,/.test(source)) return source;
       if (source === "/1x1.png") return blank;
       if (source === "/img/role/storyteller.webp") return storyteller;
       if (source.startsWith("/img/role/good")) return good;

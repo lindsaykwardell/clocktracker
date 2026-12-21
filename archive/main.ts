@@ -22,6 +22,8 @@ Chart.register(dataLabels);
 Chart.defaults.animation = false;
 Chart.defaults.plugins.datalabels.display = false;
 const app = createApp(App);
+const uiImages = import.meta.glob("../public/img/ui/{botc_head,investigator,living-scripts}.webp", { eager: true, import: "default" });
+app.provide("archiveUiImages", Object.fromEntries(Object.entries(uiImages).map(([path, url]) => [path.split("/").pop()!.replace(".webp", ""), url])));
 app.component("List", List);
 app.component("Avatar", Avatar);
 app.component("WinIcon", WinIcon);
@@ -73,4 +75,10 @@ for (const [file, component] of Object.entries(stats)) {
     component as import("vue").Component,
   );
 }
+const editorComponents = import.meta.glob("../components/{GameEditor,GameEditorGameResults,GameEditorGrimoireEvents,ButtonSubmenu,ImageUI,Dialog,ExpandingTextarea,MarkdownHelp,SelectScriptDialog,SelectedCommunityInput,Spinner,TagInput,TaggedUserInput,Toggle,TokenDialog,Alert,Grimoire,GrimoireTaggedUserInput,ReminderDialog,ShroudReminderDialog,GameOverviewList,Input,Loading}.vue", { eager: true, import: "default" });
+for (const [path, component] of Object.entries(editorComponents)) {
+  app.component(path.split("/").pop()!.replace(".vue", ""), component as import("vue").Component);
+}
+app.component("ClientOnly", { setup: (_, {slots}) => () => slots.default?.() });
 app.mount("#archive");
+if (window.archiveFolder) window.archiveFolder.unmount = () => app.unmount();

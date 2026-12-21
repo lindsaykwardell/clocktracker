@@ -1,3 +1,4 @@
+import { resolveEndTriggerParticipantAlignment } from "~/shared/endTriggerParticipantAlignment";
 import type { SupabaseUser as User } from "~/server/utils/supabaseUser";
 import {
   type Game,
@@ -27,27 +28,6 @@ import {
 import { GRIMOIRE_EVENTS_VERSION } from "~/server/utils/grimoireEventsCatchUps";
 
 const MAX_GRIMOIRE_PAGE_TITLE_LENGTH = 64;
-
-function resolveEndTriggerParticipantAlignment(
-  grimoire: {
-    tokens?: {
-      grimoire_participant_id?: string | null;
-      alignment?: Alignment | null;
-    }[];
-  }[],
-  participantId?: string | null
-): Alignment | null {
-  if (!participantId || !grimoire.length) return null;
-
-  for (let i = grimoire.length - 1; i >= 0; i--) {
-    const token = grimoire[i]?.tokens?.find(
-      (t) => t.grimoire_participant_id === participantId
-    );
-    if (token?.alignment) return token.alignment;
-  }
-
-  return null;
-}
 
 export default defineEventHandler(async (handler) => {
   const user: User|null=handler.context.user;

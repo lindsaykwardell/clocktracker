@@ -20,6 +20,12 @@ body {
   grid-template-columns: auto minmax(0, 1fr);
   min-height: 100vh;
 }
+.archive-folder-picker {
+  @apply col-span-full m-auto p-6 text-center;
+}
+.archive-folder-picker h1 {
+  @apply mb-3 font-sorts text-3xl;
+}
 #sidebar a[aria-current="page"] {
   @apply bg-purple-200 dark:bg-purple-950 font-bold;
 }

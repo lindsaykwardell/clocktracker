@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from "vue
 import { friendLink, games, profile, statsRecords, type ArchiveGame } from "./context";
 import { friendGame } from "./friendGame";
 import GameFilter from "./GameFilter.vue";
+import FolderGameEditor from "./FolderGameEditor.vue";
 import GameDetail from "./GameDetail.vue";
 import Achievements from "./Achievements.vue";
 import defaultAvatar from "../public/img/default.png";
@@ -11,6 +12,7 @@ import logo from "../public/logo-ct-sm.png";
 import invertedStorytellerIcon from "../public/img/role/48x48/storyteller_inv.webp";
 import amnesiacIcon from "../public/img/role/48x48/amnesiac.webp";
 import { isProfileStoryteller, mostPlayedRoleId } from "../shared/profileGameCounts";
+import addGameIcon from "../public/img/ui/mezepheles.webp";
 import achievementsIcon from "../public/img/ui/soldier.webp";
 import statsIcon from "../public/img/ui/mathematician.webp";
 import sidebarGamesIcon from "../public/img/ui/bureaucrat.webp";
@@ -52,7 +54,7 @@ const selected = computed(() =>
   games.find((g) => route.value === "game/" + g.id),
 );
 const drill = computed(() => {
-  const version = route.value.match(/^script\/(\d+)$/);
+  const version = route.value.match(/^script\/(-?\d+)$/);
   if (version) {
     const script = profile.scripts.find((s) => String(s.id) === version[1]);
     if (!script) return null;
@@ -200,7 +202,9 @@ function setTheme() {
   document.documentElement.classList.toggle("dark", dark.value);
 }
 setTheme();
+const editable = !!window.archiveFolder;
 const nav = [
+  ...(editable ? [["new-game", "Add Game", addGameIcon]] : []),
   ["profile", "Profile", images.get(profile.avatar || "") || defaultAvatar],
   ["games", "Games", sidebarGamesIcon],
   ["friends", "Friends", friendsIcon],
@@ -245,7 +249,7 @@ const nav = [
       </Button>
     </div>
     <header
-      v-if="!selected && !communitySection && !friendsSection"
+      v-if="route !== 'new-game' && !selected && !communitySection && !friendsSection"
       class="profilebar overview-header profile-overview"
     >
       <div class="profile-identity">
@@ -288,8 +292,9 @@ const nav = [
         <p class="w-full whitespace-pre-wrap break-words text-center md:text-start">{{ profile.bio }}</p>
       </template>
     </header>
+    <FolderGameEditor v-if="editable && route === 'new-game'" />
     <div class="content">
-    <UserProfile v-if="route === 'profile'" :player="{...profile, user_id: 'owner', display_name: profile.display_name || profile.username, avatar: images.get(profile.avatar || '') || null, pronouns: profile.pronouns || null, bio: profile.bio || '', location: profile.location || null}" />
+    <UserProfile readonly v-if="route === 'profile'" :player="{...profile, user_id: 'owner', display_name: profile.display_name || profile.username, avatar: images.get(profile.avatar || '') || null, pronouns: profile.pronouns || null, bio: profile.bio || '', location: profile.location || null}" />
     <section v-if="route === 'friends'" class="w-full lg:max-w-[800px] mx-auto p-4">
       <h1>Friends</h1>
       <ul class="flex flex-col gap-3">

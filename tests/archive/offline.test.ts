@@ -244,3 +244,73 @@ for (const engine of [chromium, webkit]) {
     }
   });
 }
+
+test("folder archive saves a game, grimoire pages and photo and reads them on reopening", async () => {
+  const archived = await readFile(join(dir, "export.html"), "utf8");
+  const bundle = join(dir, "bundle");
+  const loader = await readFile(join(bundle, "folder.js"), "utf8");
+  const viewer = await readFile(join(bundle, "viewer.js"), "utf8");
+  const script = (loader + '\nopenArchiveFolder("test", () => {\n' + viewer + '\n});').replace(/<\/script/gi, "<\\/script");
+  const blocks = [...archived.matchAll(/<script type="application\/json" data-kind="([^"]+)">[\s\S]*?<\/script>/g)];
+  const html = documentStart(script, await readFile(join(bundle, "viewer.css"), "utf8"))
+    + blocks.filter(b => b[1] !== "game").map(b => b[0]).join("")
+    + "<script>" + script + "</script></body></html>";
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    // Native pickers require a human. Supply a real, writable browser directory
+    // handle on a secure test origin and exercise all subsequent I/O normally.
+    const address = "http://localhost/archive/index.html";
+    await page.route(address, route => route.fulfill({ contentType: "text/html", body: html }));
+    const connect = async () => {
+      await page.evaluate(() => {
+        Object.assign(window, { showDirectoryPicker: navigator.storage.getDirectory.bind(navigator.storage) });
+      });
+      await page.getByRole("button", {name:"Open archive folder"}).click();
+    };
+    await page.goto(address);
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const manifest = await root.getFileHandle("archive.json", {create: true});
+      const writer = await manifest.createWritable();
+      await writer.write('{"version":1,"id":"test"}');
+      await writer.close();
+      await root.getDirectoryHandle("games", {create: true});
+    });
+    await page.context().setOffline(true);
+    await connect();
+    await page.getByRole("link", {name:"Add Game"}).click();
+    await page.locator("#select-script").click();
+    await page.getByRole("img", {name:"Trouble Brewing"}).click();
+    await page.getByLabel("Good wins").check();
+    await page.locator("form select").filter({has:page.locator('option[value="7"]')}).first().selectOption("7");
+    await page.locator("form").getByRole("switch").first().click();
+    await page.getByRole("button", {name:/Add page: Day 1/}).click();
+    await page.locator("form textarea").first().fill("Saved offline <game>");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", {name:"Upload Images"}).click();
+    await (await chooser).setFiles(join(process.cwd(), "public/1x1.png"));
+    await page.getByTitle("Remove this image").waitFor();
+    await page.locator("#save-game").click();
+    await page.getByText("Saved offline <game>", {exact:true}).waitFor();
+    const game = await page.evaluate(async () => {
+      const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle("games");
+      const id = location.hash.slice("#game/".length);
+      return JSON.parse(await (await (await directory.getFileHandle(id + ".json")).getFile()).text());
+    });
+    assert.equal(game.win_v2, "GOOD_WINS");
+    assert.equal(game.script, "Trouble Brewing");
+    assert.deepEqual(game.grimoire.map((p: {tokens: unknown[]}) => p.tokens.length), [7,7]);
+    assert.match(game.image_urls[0], /^data:image\/png;base64,/);
+    await page.reload();
+    await connect();
+    await page.getByText("Saved offline <game>", {exact:true}).waitFor();
+    await page.getByRole("navigation", {name:"Archive"}).getByRole("link",{name:"Games", exact:true}).click();
+    await page.locator('.library:visible a.script-bg[href="#game/' + game.id + '"]').waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

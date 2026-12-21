@@ -76,6 +76,7 @@ const users = useUsers();
 const me = useMe();
 
 const props = defineProps<{
+  readonly?: boolean;
   player: {
     username: string;
     user_id: string;
@@ -89,7 +90,7 @@ const props = defineProps<{
 
 const isMe = computed(() => {
   return (
-    me.value.status === Status.SUCCESS &&
+    !props.readonly && me.value.status === Status.SUCCESS &&
     me.value.data.user_id === props.player.user_id
   );
 });
