@@ -148,6 +148,16 @@ for (const engine of [chromium, webkit]) {
       await sidebar.getByRole("link", {name:"Friends"}).click();
       await page.getByRole("link", {name:/Jay.*@Jordan/}).click();
       await page.getByText("Game night regular").waitFor();
+      assert.equal(await page.getByRole("heading", {name:"Shared games"}).count(), 0);
+      await page.getByRole("button", {name:"Filter Games"}).click();
+      await page.getByRole("combobox", {name:"Character",exact:true}).selectOption("Chef");
+      await page.getByRole("combobox", {name:"Community",exact:true}).selectOption("Club & Co");
+      await page.keyboard.press("Escape");
+      assert.ok(page.url().endsWith("#friend/Jordan"));
+      await page.getByRole("button", {name:"Table",exact:true}).click();
+      await page.getByRole("table").getByRole("img", {name:"Chef",exact:true}).waitFor();
+      await page.getByRole("table").getByRole("img", {name:"Loss",exact:true}).waitFor();
+      await page.getByRole("button", {name:"Grid",exact:true}).click();
       await page.locator(".library:visible").getByRole("img", {name:"Chef",exact:true}).waitFor();
       await page.locator(".library:visible").getByRole("img", {name:"Loss",exact:true}).waitFor();
       assert.equal(await page.locator(".library:visible .script-bg").count(), 1);

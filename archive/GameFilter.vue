@@ -11,6 +11,7 @@ const props = defineProps<{
   library: boolean;
   community?: string;
   scopedGames?: ArchiveGame[];
+  friendPerspective?: (id: string) => import("../composables/useGames").GameRecord;
 
 }>();
 const emit = defineEmits<{ change: [ArchiveGame[]]; community: [string]; dateOrder: ["asc" | "desc" | null] }>();
@@ -20,6 +21,7 @@ const from = ref(""),
   to = ref(""),
   min = ref(""),
   max = ref("");
+const perspective = (g: ArchiveGame) => props.friendPerspective?.(g.id) ?? g;
 const fields = {
   Community: (g: ArchiveGame) => [g.community_name.trim()],
   Location: (g: ArchiveGame) => [g.location.trim()],
@@ -32,8 +34,8 @@ const fields = {
     ),
   ],
   Character: (g: ArchiveGame) =>
-    g.is_storyteller ? ["Storyteller"] : g.player_characters.map((c) => c.name),
-  Alignment: (g: ArchiveGame) => g.player_characters.map((c) => c.alignment),
+    perspective(g).is_storyteller ? ["Storyteller"] : perspective(g).player_characters.map((c) => c.name),
+  Alignment: (g: ArchiveGame) => perspective(g).player_characters.map((c) => c.alignment),
   Script: (g: ArchiveGame) => [g.script],
   Outcome: (g: ArchiveGame) => [g.win_v2],
   Ending: (g: ArchiveGame) => [g.end_trigger],
@@ -46,7 +48,7 @@ const keys: Field[] = props.library
       "Alignment",
       "Script",
       "Location",
-      ...(props.scopedGames ? [] : ["Community" as const]),
+      ...(props.scopedGames && !props.friendPerspective ? [] : ["Community" as const]),
       "Outcome",
       "Ending",
       "Tags",
@@ -106,7 +108,7 @@ const sortValue = (g: ArchiveGame) => {
   }
 };
 function values(key: Field) {
-  return key === "Community" && props.library
+  return key === "Community" && props.library && !props.friendPerspective
     ? props.community
       ? [props.community]
       : []
@@ -114,7 +116,7 @@ function values(key: Field) {
 }
 function choose(key: Field, select: HTMLSelectElement) {
   const value = select.value;
-  if (props.library && key === "Community") emit("community", value);
+  if (props.library && !props.friendPerspective && key === "Community") emit("community", value);
   else if (key === "Tags" || key === "Players") {
     if (value && !values(key).includes(value))
       selected[key] = [...values(key), value];
@@ -140,7 +142,7 @@ const chips = computed(() => [
     values(key).map((value) => ({
       label: key + " · " + display(key, value),
       remove: () => {
-        if (props.library && key === "Community") emit("community", "");
+        if (props.library && !props.friendPerspective && key === "Community") emit("community", "");
         else selected[key] = values(key).filter((v) => v !== value);
       },
     })),

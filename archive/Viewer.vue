@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import { friendLink, games, profile, statsRecords, type ArchiveGame } from "./context";
+import { friendGame } from "./friendGame";
 import GameFilter from "./GameFilter.vue";
 import GameDetail from "./GameDetail.vue";
 import Achievements from "./Achievements.vue";
@@ -89,7 +90,7 @@ const storyteller = ref(false);
 const libraryView = ref<"grid" | "table">("grid");
 const store = useGames();
 const displayById = new Map(store.getByPlayer().data.map(game => [game.id, game]));
-const libraryGames = computed(() => library.value.map(g => displayById.get(g.id)!));
+
 const navigation = useGameNavigationList();
 const dateOrder = ref<"asc" | "desc" | null>("desc");
 function setNavigation(source: ArchiveGame[], backTo: string, order: typeof dateOrder.value) {
@@ -123,11 +124,6 @@ const sharedGames = computed(() => {
     g.grimoire.some(page => page.tokens.some(t => t.player?.username.toLowerCase() === username))
   );
 });
-function captureFriendNavigation(event: MouseEvent) {
-  if ((event.target as Element).closest('a[href^="#game/"]')) {
-    setNavigation(sharedGames.value, location.hash, "desc");
-  }
-}
 const memberships = profile.communities ?? [];
 const directory = memberships.map(c => {
   const records = games.filter(g => g.community_slug ? g.community_slug === c.slug : g.community_name.trim() === c.name.trim());
@@ -138,9 +134,20 @@ const currentCommunity = computed(() => directory.find(c => route.value === "com
 const communitySection = computed(() => route.value === "communities" || !!currentCommunity.value);
 const scope = shallowRef<typeof directory[number]>();
 watchEffect(() => {
-  if (currentCommunity.value || route.value === "games" || route.value.startsWith("games?") || route.value === "profile")
+  if (currentFriend.value || currentCommunity.value || route.value === "games" || route.value.startsWith("games?") || route.value === "profile")
     scope.value = currentCommunity.value;
 });
+const friendScope = shallowRef<{ username: string; records: ArchiveGame[] }>();
+watchEffect(() => {
+  if (currentFriend.value) friendScope.value = { username: currentFriend.value.username, records: sharedGames.value };
+  else if (!selected.value) friendScope.value = undefined;
+});
+const perspectives = computed(() => new Map(friendScope.value?.records.map(g =>
+  [g.id, friendGame(displayById.get(g.id)!, friendScope.value!.username.toLowerCase())] as const
+)));
+const perspectiveGame = (id: string) => perspectives.value.get(id)?.game ?? displayById.get(id)!;
+const perspectiveCharacter = (id: string) => perspectives.value.get(id)?.character ?? store.getLastCharater(id);
+const libraryGames = computed(() => library.value.map(g => perspectiveGame(g.id)));
 function webLink(url?: string | null) {
   try { const link = new URL(url || ""); return ["https:", "http:"].includes(link.protocol) ? link.href : undefined; }
   catch { return undefined; }
@@ -249,7 +256,7 @@ const nav = [
       </ul>
       <p v-if="!friends.length" class="text-center">No friends in this archive.</p>
     </section>
-    <section v-if="currentFriend" @click.capture="captureFriendNavigation">
+    <section v-if="currentFriend">
       <header class="profilebar overview-header profile-overview">
         <div class="profile-identity">
           <Avatar :value="images.get(currentFriend.avatar) || defaultAvatar" class="profile-avatar" alt="" />
@@ -261,9 +268,6 @@ const nav = [
         </div>
         <template v-if="currentFriend.bio"><hr class="w-full" /><p class="w-full whitespace-pre-wrap break-words">{{ currentFriend.bio }}</p></template>
       </header>
-      <h2>Shared games</h2>
-      <GameGrid v-if="sharedGames.length" :friend-username="currentFriend.username" :games="sharedGames.map(g => displayById.get(g.id)!)" />
-      <p v-else class="text-center">No shared games in this archive.</p>
     </section>
     <section v-if="route === 'communities'" class="community-directory w-full lg:w-[800px] max-w-full m-auto flex flex-col items-stretch gap-4 p-4 lg:pb-8">
       <h1 class="font-sorts text-center text-4xl lg:text-3xl">Communities</h1>
@@ -287,13 +291,14 @@ const nav = [
         <div class="w-full font-semibold">Games</div>
       </div>
     </header>
-    <section v-show="libraryRoute || currentCommunity" class="games-library flex flex-col gap-4" @click.capture="captureNavigation">
+    <section v-show="libraryRoute || currentCommunity || currentFriend" class="games-library flex flex-col gap-4" @click.capture="captureNavigation">
       <h1 class="sr-only">Games</h1>
       <GameFilter
         v-if="route !== 'profile'"
         library
-        :key="scope?.slug || 'all'"
-        :scoped-games="scope?.records"
+        :key="friendScope ? friendLink(friendScope.username) : scope?.slug || 'all'"
+        :scoped-games="friendScope?.records ?? scope?.records"
+        :friend-perspective="friendScope ? perspectiveGame : undefined"
         :community="communityFilter"
         @date-order="dateOrder = $event"
         @community="selectCommunity"
@@ -317,10 +322,10 @@ const nav = [
           </div>
         </template>
       </GameFilter>
-      <GameGrid v-if="libraryView === 'grid'"  :show-community-card="!!scope" :games="libraryGames" />
-      <GameTable v-else  :show-community-card="!!scope" :games="libraryGames" />
+      <GameGrid v-if="libraryView === 'grid'"  :show-community-card="!!scope" :games="libraryGames" :character-for="perspectiveCharacter" />
+      <GameTable v-else  :show-community-card="!!scope" :games="libraryGames" :character-for="perspectiveCharacter" />
       <p v-if="!library.length" class="text-center text-2xl my-4 font-sorts">
-        No games match!
+        {{ currentFriend && !sharedGames.length ? "No shared games in this archive." : "No games match!" }}
       </p>
     </section>
     <section v-if="drill">
