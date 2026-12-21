@@ -40,7 +40,8 @@ body {
 .rail nav a[aria-current] {
   @apply bg-purple-200 dark:bg-purple-950 font-bold;
 }
-.theme {
+.rail-footer {
+  @apply flex items-center gap-2;
   margin-top: auto;
   align-self: start;
 }
@@ -183,7 +184,7 @@ dt {
     width: 24px;
     height: 24px;
   }
-  .rail .theme {
+  .rail .rail-footer {
     grid-area: 1/2;
     align-self: center;
     margin: 0;
@@ -211,9 +212,6 @@ dt {
 }
 .counts img {
   width: 2rem;
-}
-.profilebar small {
-  margin-left: auto;
 }
 @media (max-width: 800px) {
   .profilebar {
@@ -269,7 +267,6 @@ dt {
 
 .profile-identity {@apply flex items-center gap-4}
 .overview-header {@apply relative flex-col items-start pb-0; padding-inline: max(1rem, 16.67%);}
-.overview-header small {@apply text-xs text-stone-600 dark:text-stone-400}
 .overview-header .profile-avatar {@apply w-28 h-28 md:w-40 md:h-40}
 .overview-header .counts {@apply mt-2}
 @media(max-width:767px) {
@@ -288,11 +285,8 @@ dt {
   @apply grid grid-cols-1 justify-items-center gap-4 px-8 py-4;
   margin-inline: 0;
 }
-.profile-overview small { margin-inline-start: 0; }
 @media (min-width: 768px) {
-  .profilebar.profile-overview { grid-template-columns: minmax(0, 1fr) auto; }
   .profile-overview .profile-identity { justify-self: start; }
-  .profile-overview :is(hr, p) { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
   .profilebar.profile-overview { padding-inline: calc(100% / 6); }

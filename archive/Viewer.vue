@@ -205,11 +205,12 @@ const nav = [
         ><Avatar v-if="key === 'profile'" :value="icon" size="sidebar" alt="" /><img v-else :src="icon" alt="" />{{ label }}</a
       >
     </nav>
-    <ThemeToggle
-      class="theme"
-      :dark="dark"
-      @click="dark = !dark; setTheme()"
-    />
+    <div class="rail-footer">
+      <ThemeToggle :dark="dark" @click="dark = !dark; setTheme()" />
+      <small class="text-xs text-stone-600 dark:text-stone-400">
+        Exported <time :datetime="profile.exported">{{ profile.exported.slice(0, 10) }}</time>
+      </small>
+    </div>
   </aside>
   <div class="min-w-0">
     <header
@@ -241,7 +242,6 @@ const nav = [
           </div>
         </div>
       </div>
-      <small>Exported {{ profile.exported.slice(0, 10) }}</small>
       <div v-if="route === 'profile' && memberships.length" class="col-span-full flex flex-col gap-1 md:justify-self-start">
         <h2 class="text-xs text-stone-600 dark:text-stone-400 text-center md:text-start uppercase">Communities</h2>
         <ul class="flex flex-wrap gap-[0.125rem]">
