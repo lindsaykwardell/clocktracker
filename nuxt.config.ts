@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { useNuxt } from "nuxt/kit";
+
 const isStaging = process.env.STAGING === "true";
 const isCapacitorBuild = process.env.CAPACITOR_BUILD === "true";
 
@@ -21,7 +23,7 @@ export default defineNuxtConfig({
 
   hooks: {
     async "nitro:config"(config) {
-      if (isCapacitorBuild) return;
+      if (isCapacitorBuild || useNuxt().options._prepare) return;
       const { resolve } = await import("node:path");
       const { buildArchive } = await import("./archive/build.mjs");
       const dir = resolve("node_modules/.cache/clocktracker/archive-viewer");
